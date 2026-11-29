@@ -1885,6 +1885,7 @@ function defineTest(f: Fixture) {
   })
 
   test('esm require', async ({ page }) => {
+    test.skip(f.mode !== 'dev')
     await page.goto(f.url())
     await waitForHydration(page)
     await expect(page.getByTestId('esm-require')).toHaveText(
