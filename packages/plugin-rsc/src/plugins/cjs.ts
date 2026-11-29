@@ -4,7 +4,7 @@ import * as esModuleLexer from 'es-module-lexer'
 import { createDebug } from 'obug'
 import { parseAstAsync, type Plugin } from 'vite'
 import { findClosestPkgJsonPath } from 'vitefu'
-import { transformCjsToEsm, transformEsmRequire } from '../transforms/cjs'
+import { transformCjsToEsm } from '../transforms/cjs'
 import { parseIdQuery } from './shared'
 
 const debug = createDebug('vite-rsc:cjs')
@@ -49,20 +49,11 @@ export function cjsModuleRunnerPlugin(): Plugin[] {
             }
 
             // esm can still call `require()` and rely on bundlers to rewrite it
-            if (isEsm) {
-              if (!/\brequire\s*\(/.test(code)) return
-              const ast = await parseAstAsync(code)
-              const result = transformEsmRequire(code, ast)
-              if (!result) return
-              return {
-                code: result.output.toString(),
-                map: result.output.generateMap({ hires: 'boundary' }),
-              }
-            }
+            if (isEsm && !/\brequire\s*\(/.test(code)) return
 
             // warning once per package
             const packageKey = extractPackageKey(id)
-            if (!warnedPackages.has(packageKey)) {
+            if (!isEsm && !warnedPackages.has(packageKey)) {
               debug(
                 `non-optimized CJS dependency in '${this.environment.name}' environment: ${id}`,
               )
@@ -70,8 +61,9 @@ export function cjsModuleRunnerPlugin(): Plugin[] {
             }
 
             const ast = await parseAstAsync(code)
-            const result = transformCjsToEsm(code, ast, { id })
+            const result = transformCjsToEsm(code, ast, { id, esm: isEsm })
             const output = result.output
+            if (!output.hasChanged()) return
             return {
               code: output.toString(),
               map: output.generateMap({ hires: 'boundary' }),

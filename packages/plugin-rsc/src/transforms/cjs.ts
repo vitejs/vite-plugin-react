@@ -28,13 +28,102 @@ function __cjs_interop__(m: any) {
 
 const CJS_INTEROP_HELPER = __cjs_interop__.toString().replace(/\n\s*/g, '')
 
+// `esm: true` lowers `require()` in an ESM dependency (e.g. `@clerk/nextjs` calls `require("server-only")`)
+// without the CJS wrapper. Such a module loaded fine as long as `require()` didn't run,
+// so a hoisted `require()` keeps a load error until it's called and only a static specifier is hoisted.
 export function transformCjsToEsm(
   code: string,
   viteAst: ESTree.Program,
-  options: { id: string },
+  options: { id: string; esm?: boolean },
 ): { output: MagicString } {
+  const ast = viteAst as unknown as Program
   const output = new MagicString(code)
-  const hoistedCodes = transformRequireToImport(code, viteAst, output)
+  const scopeTree = buildScopeTree(ast)
+
+  const parentNodes: Node[] = []
+  const hoistedCodes: string[] = []
+  let hoistIndex = 0
+
+  walk(ast, {
+    enter(node) {
+      parentNodes.push(node)
+      if (
+        node.type === 'CallExpression' &&
+        node.callee.type === 'Identifier' &&
+        node.callee.name === 'require' &&
+        node.arguments.length === 1
+      ) {
+        let isTopLevel = true
+        for (const parent of parentNodes) {
+          // class fields and static blocks don't allow `await` either
+          if (
+            parent.type === 'FunctionExpression' ||
+            parent.type === 'FunctionDeclaration' ||
+            parent.type === 'ArrowFunctionExpression' ||
+            parent.type === 'PropertyDefinition' ||
+            parent.type === 'StaticBlock'
+          ) {
+            isTopLevel = false
+          }
+          // skip locally declared `require`
+          const scope = scopeTree.nodeScope.get(parent)
+          if (scope?.declarations.has('require')) {
+            return
+          }
+        }
+
+        if (isTopLevel) {
+          // top-level scope `require` to dynamic import with interop
+          // (this allows handling react development/production re-export within top-level if branch)
+          output.update(
+            node.start,
+            node.callee.end,
+            '(__cjs_interop__(await import',
+          )
+          output.appendRight(node.end, '))')
+        } else if (options.esm) {
+          const arg = node.arguments[0]!
+          if (
+            !(arg.type === 'Literal' && typeof arg.value === 'string') &&
+            !(arg.type === 'TemplateLiteral' && arg.expressions.length === 0)
+          ) {
+            return
+          }
+          const hoisted = `__cjs_to_esm_hoist_${hoistIndex}`
+          hoistedCodes.push(
+            `const ${hoisted} = await import(${code.slice(arg.start, arg.end)}).then((m) => () => __cjs_interop__(m), (e) => () => { throw e });\n`,
+          )
+          output.update(node.start, node.end, `${hoisted}()`)
+          hoistIndex++
+        } else {
+          // hoist non top-level `require` to top-level
+          const hoisted = `__cjs_to_esm_hoist_${hoistIndex}`
+          const importee = code.slice(
+            node.arguments[0]!.start,
+            node.arguments[0]!.end,
+          )
+          hoistedCodes.push(
+            `const ${hoisted} = __cjs_interop__(await import(${importee}));\n`,
+          )
+          output.update(node.start, node.end, hoisted)
+          hoistIndex++
+        }
+      }
+    },
+    leave() {
+      parentNodes.pop()!
+    },
+  })
+  if (options.esm) {
+    if (!output.hasChanged()) return { output }
+    // insert after hashbang and directive prologue (e.g. "use client")
+    const first = ast.body.find((node) => !('directive' in node))
+    output.appendLeft(
+      first ? first.start : code.length,
+      `${CJS_INTEROP_HELPER}\n` + hoistedCodes.join(''),
+    )
+    return { output }
+  }
   // TODO: prepend after shebang
   for (const hoisted of hoistedCodes.reverse()) {
     output.prepend(hoisted)
@@ -63,133 +152,4 @@ export const __cjs_module_runner_transform = true;
 `)
 
   return { output }
-}
-
-// ESM dependencies sometimes call `require()` and rely on a bundler to rewrite it
-// (e.g. `@clerk/nextjs` ESM build calls `require("server-only")`).
-// The module runner evaluates non-optimized dependencies as they are,
-// so lower such `require()` calls in the same way as CJS dependencies.
-// Unlike CJS dependencies, these modules loaded fine before as long as `require()` didn't run,
-// so a hoisted `require()` keeps a load error until it's called
-// and a non top-level `require()` with a non-literal argument is left as is.
-export function transformEsmRequire(
-  code: string,
-  viteAst: ESTree.Program,
-): { output: MagicString } | undefined {
-  const output = new MagicString(code)
-  const hoistedCodes = transformRequireToImport(code, viteAst, output, {
-    esm: true,
-  })
-  if (!output.hasChanged()) return
-  // keep hashbang and directive prologue (e.g. "use client") at the top
-  const ast = viteAst as unknown as Program
-  let insertPos = 0
-  for (const node of ast.body) {
-    if (node.type === 'ExpressionStatement' && 'directive' in node) {
-      insertPos = (node as any).end
-    } else {
-      break
-    }
-  }
-  if (insertPos === 0 && code.startsWith('#!')) {
-    const newline = code.indexOf('\n')
-    insertPos = newline === -1 ? code.length : newline + 1
-  }
-  const prefix = insertPos > 0 && code[insertPos - 1] !== '\n' ? '\n' : ''
-  output.appendLeft(
-    insertPos,
-    prefix + `${CJS_INTEROP_HELPER}\n` + hoistedCodes.join(''),
-  )
-  return { output }
-}
-
-// rewrite `require(...)` calls into `await import(...)`.
-// top-level calls are rewritten in place and non top-level calls are returned as hoisted code.
-function transformRequireToImport(
-  code: string,
-  viteAst: ESTree.Program,
-  output: MagicString,
-  options?: { esm?: boolean },
-): string[] {
-  const ast = viteAst as unknown as Program
-  const scopeTree = buildScopeTree(ast)
-
-  const parentNodes: Node[] = []
-  const hoistedCodes: string[] = []
-  let hoistIndex = 0
-
-  walk(ast, {
-    enter(node) {
-      parentNodes.push(node)
-      if (
-        node.type === 'CallExpression' &&
-        node.callee.type === 'Identifier' &&
-        node.callee.name === 'require' &&
-        node.arguments.length === 1
-      ) {
-        let isTopLevel = true
-        for (const parent of parentNodes) {
-          // class fields and static blocks don't allow `await` either
-          if (
-            parent.type === 'FunctionExpression' ||
-            parent.type === 'FunctionDeclaration' ||
-            parent.type === 'ArrowFunctionExpression' ||
-            parent.type === 'PropertyDefinition' ||
-            parent.type === 'StaticBlock' ||
-            (parent.type as string) === 'AccessorProperty'
-          ) {
-            isTopLevel = false
-          }
-          // skip locally declared `require`
-          const scope = scopeTree.nodeScope.get(parent)
-          if (scope?.declarations.has('require')) {
-            return
-          }
-        }
-
-        if (isTopLevel) {
-          // top-level scope `require` to dynamic import with interop
-          // (this allows handling react development/production re-export within top-level if branch)
-          output.update(
-            node.start,
-            node.callee.end,
-            '(__cjs_interop__(await import',
-          )
-          output.appendRight(node.end, '))')
-        } else if (options?.esm) {
-          // hoist only a static specifier since the argument can reference local variables
-          const arg = node.arguments[0]!
-          const isStatic =
-            (arg.type === 'Literal' && typeof arg.value === 'string') ||
-            (arg.type === 'TemplateLiteral' && arg.expressions.length === 0)
-          if (!isStatic) return
-          // keep a load error until `require()` is called,
-          // so that `try/catch` or an unreached `require()` keeps working
-          const hoisted = `__cjs_to_esm_hoist_${hoistIndex}`
-          const importee = code.slice(arg.start, arg.end)
-          hoistedCodes.push(
-            `const ${hoisted} = await import(${importee}).then((m) => () => __cjs_interop__(m), (e) => () => { throw e });\n`,
-          )
-          output.update(node.start, node.end, `${hoisted}()`)
-          hoistIndex++
-        } else {
-          // hoist non top-level `require` to top-level
-          const hoisted = `__cjs_to_esm_hoist_${hoistIndex}`
-          const importee = code.slice(
-            node.arguments[0]!.start,
-            node.arguments[0]!.end,
-          )
-          hoistedCodes.push(
-            `const ${hoisted} = __cjs_interop__(await import(${importee}));\n`,
-          )
-          output.update(node.start, node.end, hoisted)
-          hoistIndex++
-        }
-      }
-    },
-    leave() {
-      parentNodes.pop()!
-    },
-  })
-  return hoistedCodes
 }
