@@ -25,6 +25,7 @@
     "@vitejs/test-dep-client-in-server": "file:./test-dep/client-in-server",
     "@vitejs/test-dep-client-in-server2": "file:./test-dep/client-in-server2",
     "@vitejs/test-dep-css-in-server": "file:./test-dep/css-in-server",
+    "@vitejs/test-dep-esm-require": "file:./test-dep/esm-require",
     "@vitejs/test-dep-server-in-client": "file:./test-dep/server-in-client",
     "@vitejs/test-dep-server-in-server": "file:./test-dep/server-in-server",
     "@vitejs/test-dep-server-with-transitive-client": "file:./test-dep/server-with-transitive-client",

@@ -33,8 +33,79 @@ export function transformCjsToEsm(
   viteAst: ESTree.Program,
   options: { id: string },
 ): { output: MagicString } {
-  const ast = viteAst as unknown as Program
   const output = new MagicString(code)
+  const hoistedCodes = transformRequireToImport(code, viteAst, output)
+  // TODO: prepend after shebang
+  for (const hoisted of hoistedCodes.reverse()) {
+    output.prepend(hoisted)
+  }
+  if (output.hasChanged()) {
+    output.prepend(`${CJS_INTEROP_HELPER}\n`)
+  }
+  // https://nodejs.org/docs/v22.19.0/api/modules.html#exports-shortcut
+  output.prepend(`let exports = {}; const module = { exports };\n`)
+
+  // https://nodejs.org/docs/v22.19.0/api/modules.html#the-module-scope
+  // https://github.com/vitest-dev/vitest/blob/965cefc19722a6c899cd1d3decb3cc33e72af696/packages/vite-node/src/client.ts#L548-L554
+  const __filename = fileURLToPath(pathToFileURL(options.id).href)
+  const __dirname = path.dirname(__filename)
+  output.prepend(
+    `let __filename = ${JSON.stringify(__filename)}; let __dirname = ${JSON.stringify(__dirname)};\n`,
+  )
+
+  // TODO: can we use cjs-module-lexer to properly define named exports?
+  // for re-exports, we need to eagerly transform dependencies though.
+  // https://github.com/nodejs/node/blob/f3adc11e37b8bfaaa026ea85c1cf22e3a0e29ae9/lib/internal/modules/esm/translators.js#L382-L409
+  output.append(`
+;__vite_ssr_exportAll__(module.exports);
+export default module.exports;
+export const __cjs_module_runner_transform = true;
+`)
+
+  return { output }
+}
+
+// ESM dependencies sometimes call `require()` and rely on a bundler to rewrite it
+// (e.g. `@clerk/nextjs` ESM build calls `require("server-only")`).
+// The module runner evaluates non-optimized dependencies as they are,
+// so lower such `require()` calls in the same way as CJS dependencies.
+export function transformEsmRequire(
+  code: string,
+  viteAst: ESTree.Program,
+): { output: MagicString } | undefined {
+  const output = new MagicString(code)
+  const hoistedCodes = transformRequireToImport(code, viteAst, output)
+  if (!output.hasChanged()) return
+  // keep hashbang and directive prologue (e.g. "use client") at the top
+  const ast = viteAst as unknown as Program
+  let insertPos = 0
+  for (const node of ast.body) {
+    if (node.type === 'ExpressionStatement' && 'directive' in node) {
+      insertPos = (node as any).end
+    } else {
+      break
+    }
+  }
+  if (insertPos === 0 && code.startsWith('#!')) {
+    const newline = code.indexOf('\n')
+    insertPos = newline === -1 ? code.length : newline + 1
+  }
+  const prefix = insertPos > 0 && code[insertPos - 1] !== '\n' ? '\n' : ''
+  output.appendLeft(
+    insertPos,
+    prefix + `${CJS_INTEROP_HELPER}\n` + hoistedCodes.join(''),
+  )
+  return { output }
+}
+
+// rewrite `require(...)` calls into `await import(...)`.
+// top-level calls are rewritten in place and non top-level calls are returned as hoisted code.
+function transformRequireToImport(
+  code: string,
+  viteAst: ESTree.Program,
+  output: MagicString,
+): string[] {
+  const ast = viteAst as unknown as Program
   const scopeTree = buildScopeTree(ast)
 
   const parentNodes: Node[] = []
@@ -94,32 +165,5 @@ export function transformCjsToEsm(
       parentNodes.pop()!
     },
   })
-  // TODO: prepend after shebang
-  for (const hoisted of hoistedCodes.reverse()) {
-    output.prepend(hoisted)
-  }
-  if (output.hasChanged()) {
-    output.prepend(`${CJS_INTEROP_HELPER}\n`)
-  }
-  // https://nodejs.org/docs/v22.19.0/api/modules.html#exports-shortcut
-  output.prepend(`let exports = {}; const module = { exports };\n`)
-
-  // https://nodejs.org/docs/v22.19.0/api/modules.html#the-module-scope
-  // https://github.com/vitest-dev/vitest/blob/965cefc19722a6c899cd1d3decb3cc33e72af696/packages/vite-node/src/client.ts#L548-L554
-  const __filename = fileURLToPath(pathToFileURL(options.id).href)
-  const __dirname = path.dirname(__filename)
-  output.prepend(
-    `let __filename = ${JSON.stringify(__filename)}; let __dirname = ${JSON.stringify(__dirname)};\n`,
-  )
-
-  // TODO: can we use cjs-module-lexer to properly define named exports?
-  // for re-exports, we need to eagerly transform dependencies though.
-  // https://github.com/nodejs/node/blob/f3adc11e37b8bfaaa026ea85c1cf22e3a0e29ae9/lib/internal/modules/esm/translators.js#L382-L409
-  output.append(`
-;__vite_ssr_exportAll__(module.exports);
-export default module.exports;
-export const __cjs_module_runner_transform = true;
-`)
-
-  return { output }
+  return hoistedCodes
 }

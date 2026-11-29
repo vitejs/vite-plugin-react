@@ -4,7 +4,7 @@ import * as esModuleLexer from 'es-module-lexer'
 import { createDebug } from 'obug'
 import { parseAstAsync, type Plugin } from 'vite'
 import { findClosestPkgJsonPath } from 'vitefu'
-import { transformCjsToEsm } from '../transforms/cjs'
+import { transformCjsToEsm, transformEsmRequire } from '../transforms/cjs'
 import { parseIdQuery } from './shared'
 
 const debug = createDebug('vite-rsc:cjs')
@@ -31,21 +31,34 @@ export function cjsModuleRunnerPlugin(): Plugin[] {
             id = parseIdQuery(id).filename
             if (!/\.[cm]?js$/.test(id)) return
 
-            // skip genuine esm
-            if (id.endsWith('.mjs')) return
-            if (id.endsWith('.js')) {
+            // genuine esm
+            let isEsm = id.endsWith('.mjs')
+            if (!isEsm && id.endsWith('.js')) {
               const pkgJsonPath = await findClosestPkgJsonPath(path.dirname(id))
               if (pkgJsonPath) {
                 const pkgJson = JSON.parse(
                   fs.readFileSync(pkgJsonPath, 'utf-8'),
                 ) as { type?: string }
-                if (pkgJson.type === 'module') return
+                isEsm = pkgJson.type === 'module'
               }
             }
+            // faux esm (e.g. from "module" field)
+            if (!isEsm) {
+              const [, , , hasModuleSyntax] = esModuleLexer.parse(code)
+              isEsm = hasModuleSyntax
+            }
 
-            // skip faux esm (e.g. from "module" field)
-            const [, , , hasModuleSyntax] = esModuleLexer.parse(code)
-            if (hasModuleSyntax) return
+            // esm can still call `require()` and rely on bundlers to rewrite it
+            if (isEsm) {
+              if (!/\brequire\s*\(/.test(code)) return
+              const ast = await parseAstAsync(code)
+              const result = transformEsmRequire(code, ast)
+              if (!result) return
+              return {
+                code: result.output.toString(),
+                map: result.output.generateMap({ hires: 'boundary' }),
+              }
+            }
 
             // warning once per package
             const packageKey = extractPackageKey(id)

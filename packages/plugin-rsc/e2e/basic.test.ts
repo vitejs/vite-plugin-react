@@ -1884,6 +1884,14 @@ function defineTest(f: Fixture) {
     )
   })
 
+  test('esm require', async ({ page }) => {
+    await page.goto(f.url())
+    await waitForHydration(page)
+    await expect(page.getByTestId('esm-require')).toHaveText(
+      'esm-require: ok,ok,ok',
+    )
+  })
+
   test('hydration mismatch', async ({ page }) => {
     const errors: Error[] = []
     page.on('pageerror', (error) => {

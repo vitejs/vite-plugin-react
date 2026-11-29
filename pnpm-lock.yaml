@@ -556,6 +556,9 @@ importers:
       '@vitejs/test-dep-css-in-server':
         specifier: file:./test-dep/css-in-server
         version: file:packages/plugin-rsc/examples/basic/test-dep/css-in-server(react@19.3.1)
+      '@vitejs/test-dep-esm-require':
+        specifier: file:./test-dep/esm-require
+        version: file:packages/plugin-rsc/examples/basic/test-dep/esm-require(react@19.3.1)
       '@vitejs/test-dep-server-in-client':
         specifier: file:./test-dep/server-in-client
         version: file:packages/plugin-rsc/examples/basic/test-dep/server-in-client(react@19.3.1)
@@ -3172,6 +3175,11 @@ packages:
 
   '@vitejs/test-dep-css-in-server@file:packages/plugin-rsc/examples/basic/test-dep/css-in-server':
     resolution: {directory: packages/plugin-rsc/examples/basic/test-dep/css-in-server, type: directory}
+    peerDependencies:
+      react: '*'
+
+  '@vitejs/test-dep-esm-require@file:packages/plugin-rsc/examples/basic/test-dep/esm-require':
+    resolution: {directory: packages/plugin-rsc/examples/basic/test-dep/esm-require, type: directory}
     peerDependencies:
       react: '*'
 
@@ -6356,6 +6364,10 @@ snapshots:
       react: 19.3.1
 
   '@vitejs/test-dep-css-in-server@file:packages/plugin-rsc/examples/basic/test-dep/css-in-server(react@19.3.1)':
+    dependencies:
+      react: 19.3.1
+
+  '@vitejs/test-dep-esm-require@file:packages/plugin-rsc/examples/basic/test-dep/esm-require(react@19.3.1)':
     dependencies:
       react: 19.3.1
 
