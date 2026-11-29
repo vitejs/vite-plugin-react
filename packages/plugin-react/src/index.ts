@@ -255,6 +255,14 @@ function viteReact(opts: Options = {}): Plugin[] {
         include: dependencies,
       },
     }),
+    buildStart() {
+      // `/@react-refresh` is not a file and has no `\0` prefix, so
+      // `server.fs.strict: 'extended'` denies it unless it is registered.
+      // Registering in `resolveId` is too late: the request does not reach it.
+      if (this.environment?.mode === 'dev') {
+        this.environment.addSafeModule?.(runtimePublicPath)
+      }
+    },
     resolveId: {
       filter: { id: exactRegex(runtimePublicPath) },
       handler(id) {
