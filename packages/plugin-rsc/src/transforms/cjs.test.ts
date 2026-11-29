@@ -89,15 +89,97 @@ export function local(require) {
     expect(await testTransform(input)).toMatchInlineSnapshot(`
       "'use client'
       function __cjs_interop__(m) {return m.__cjs_module_runner_transform || "default" in m && Object.keys(m).every((k) => k === "default" || m[k] === m.default[k]) ? m.default : m;}
-      const __cjs_to_esm_hoist_0 = __cjs_interop__(await import('next/navigation'));
+      const __cjs_to_esm_hoist_0 = await import('next/navigation').then((m) => () => __cjs_interop__(m), (e) => () => { throw e });
 
       import React from 'react'
       const fs = (__cjs_interop__(await import('node:fs')))
       export function useX() {
-        return __cjs_to_esm_hoist_0.usePathname()
+        return __cjs_to_esm_hoist_0().usePathname()
       }
       export function local(require) {
         return require('x')
+      }
+      "
+    `)
+  })
+
+  it('e2e', async () => {
+    const server = await createServer({
+      configFile: false,
+      logLevel: 'silent',
+      root: path.join(import.meta.dirname, 'fixtures/esm-require'),
+      plugins: [
+        {
+          name: 'esm-require-transform',
+          async transform(code, id) {
+            if (id.endsWith('/entry.js')) {
+              const ast = await parseAstAsync(code)
+              const output = transformEsmRequire(code, ast)!.output
+              return {
+                code: output.toString(),
+                map: output.generateMap({ hires: 'boundary' }),
+              }
+            }
+          },
+        },
+      ],
+    })
+    try {
+      const runner = createServerModuleRunner(server.environments.ssr, {
+        hmr: false,
+      })
+      const mod = await runner.import('/entry.js')
+      expect({
+        topLevel: mod.topLevel,
+        nested: mod.nested(),
+        optional: mod.optional(),
+        guarded: mod.guarded(),
+        nonLiteral: mod.nonLiteral('./dep.js'),
+        fields: [new mod.Fields().dep, mod.Fields.basename],
+      }).toMatchInlineSnapshot(`
+        {
+          "fields": [
+            "dep",
+            "static",
+          ],
+          "guarded": "fallback",
+          "nested": "dep",
+          "nonLiteral": "ReferenceError",
+          "optional": "caught",
+          "topLevel": {
+            "basename": "ok",
+            "topLevelOptional": "caught",
+            "value": "dep",
+          },
+        }
+      `)
+    } finally {
+      await server.close()
+    }
+  })
+
+  it('hashbang and class fields', async () => {
+    const input = `\
+#!/usr/bin/env node
+export class A {
+  x = require('x')
+  static { A.y = require('y') }
+}
+export function f(id) {
+  return require(id)
+}
+`
+    expect(await testTransform(input)).toMatchInlineSnapshot(`
+      "#!/usr/bin/env node
+      function __cjs_interop__(m) {return m.__cjs_module_runner_transform || "default" in m && Object.keys(m).every((k) => k === "default" || m[k] === m.default[k]) ? m.default : m;}
+      const __cjs_to_esm_hoist_0 = await import('x').then((m) => () => __cjs_interop__(m), (e) => () => { throw e });
+      const __cjs_to_esm_hoist_1 = await import('y').then((m) => () => __cjs_interop__(m), (e) => () => { throw e });
+      export class A {
+        x = __cjs_to_esm_hoist_0()
+        static { A.y = __cjs_to_esm_hoist_1() }
+      }
+      export function f(id) {
+        return require(id)
       }
       "
     `)
