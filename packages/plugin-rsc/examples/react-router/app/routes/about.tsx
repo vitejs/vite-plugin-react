@@ -12,7 +12,7 @@ export function Component() {
         <p>This is the about page.</p>
         <p className="test-style-home">[test-style-home]</p>
         <button className="btn" onClick={() => setCount((c) => c + 1)}>
-          Client counter: {count}
+          Client [edit] counter: {count}
         </button>
       </article>
     </main>

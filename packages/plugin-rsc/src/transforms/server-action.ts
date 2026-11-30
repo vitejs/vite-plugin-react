@@ -9,6 +9,8 @@ export type TransformServerActionServerOptions = {
   rejectNonAsyncFunction?: boolean
   encode?: (value: string, name: string) => string
   decode?: (value: string, name: string) => string
+  /** Register inline server functions during module initialization. */
+  hoistRuntime?: boolean
 }
 
 export type TransformServerActionServerResult =
