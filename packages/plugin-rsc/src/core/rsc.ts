@@ -118,6 +118,9 @@ function memoizeServerRequire(
 export async function loadServerAction(id: string): Promise<Function> {
   const [file, name] = id.split('#') as [string, string]
   const mod: any = await requireModule(file)
+  if (!Object.hasOwn(mod, name)) {
+    throw new Error(`server reference not found '${id}'`)
+  }
   return mod[name]
 }
 
