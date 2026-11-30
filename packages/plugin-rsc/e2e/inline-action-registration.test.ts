@@ -13,36 +13,30 @@ test.describe(() => {
       src: 'examples/starter',
       dest: root,
       files: {
-        'src/inline-action.tsx': /* tsx */ `
-          export function InlineActionForm() {
-            async function inlineAction() {
-              'use server'
-              console.log('inline-action-body')
-            }
-            return <form action={inlineAction} data-testid="inline-action" />
-          }
-        `,
         'src/echo-action.tsx': /* tsx */ `
           'use server'
           export async function echoAction(value: unknown) {
             return 'echo: ' + String(value)
           }
         `,
-        'src/root.tsx': {
-          edit: (s) =>
-            s
-              .replace(
-                `import './index.css'`,
-                `import { InlineActionForm } from './inline-action.tsx'\n` +
-                  `import { echoAction } from './echo-action.tsx'\n` +
-                  `import './index.css'`,
-              )
-              .replace(
-                `<div className="card">Request URL`,
-                `<InlineActionForm /><form action={echoAction} data-testid="echo-action" />` +
-                  `<div className="card">Request URL`,
-              ),
-        },
+        'src/root.tsx': /* tsx */ `
+          import { echoAction } from './echo-action.tsx'
+
+          export function Root() {
+            async function inlineAction() {
+              'use server'
+              console.log('inline-action-body')
+            }
+            return (
+              <html>
+                <body>
+                  <form action={inlineAction} />
+                  <form action={echoAction} />
+                </body>
+              </html>
+            )
+          }
+        `,
       },
     })
   })
