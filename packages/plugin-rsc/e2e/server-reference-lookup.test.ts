@@ -42,14 +42,17 @@ test.describe(() => {
         })
         expect(response.status(), id).toBe(500)
       }
-      if (f.mode === 'build') {
-        await expect
-          .poll(() => f.proc().stderr())
-          .toContain(`server reference not found 'toString'`)
-        await expect
-          .poll(() => f.proc().stderr())
-          .toContain(`server reference not found 'constructor'`)
-      }
+      // dev validates the module id before importing it
+      const moduleError =
+        f.mode === 'build'
+          ? 'server reference not found'
+          : 'invalid server reference'
+      await expect
+        .poll(() => f.proc().stderr())
+        .toContain(`${moduleError} 'toString'`)
+      await expect
+        .poll(() => f.proc().stderr())
+        .toContain(`${moduleError} 'constructor'`)
       await expect
         .poll(() => f.proc().stderr())
         .toContain(`server reference not found '${knownId}#constructor'`)
