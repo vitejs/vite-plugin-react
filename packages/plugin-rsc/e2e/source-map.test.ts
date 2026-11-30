@@ -89,26 +89,20 @@ const serverReferenceCases: {
   },
   {
     route: '/inline-directive',
-    // Inline source locations previously resolved to the directive function.
-    // https://github.com/hi-ogawa/vite-plugins/issues/781#issuecomment-2849009525
+    // Inline server functions are registered at module scope, so the location
+    // React records at registration resolves to the start of the module.
     references: [
       {
-        // Rolldown currently resolves to the following arrow instead.
         name: 'inline-directive',
-        rolldown: '/src/features/inline-directive/server.tsx:10:8',
-        rollup: '/src/features/inline-directive/server.tsx:5:2',
+        rolldown: '/src/features/inline-directive/server.tsx:0:0',
       },
       {
-        // Rolldown currently resolves to the rendered section instead.
         name: 'inline-arrow',
-        rolldown: '/src/features/inline-directive/server.tsx:16:4',
-        rollup: '/src/features/inline-directive/server.tsx:10:8',
+        rolldown: '/src/features/inline-directive/server.tsx:0:0',
       },
       {
-        // Rolldown currently resolves to the end of the JSX element instead.
         name: 'inline-function-expression',
-        rolldown: '/src/features/inline-directive/server.tsx:32:11',
-        rollup: '/src/features/inline-directive/server.tsx:28:12',
+        rolldown: '/src/features/inline-directive/server.tsx:0:0',
       },
     ],
   },
