@@ -65,12 +65,11 @@ test.describe(() => {
           1: JSON.stringify({ id: inlineId, bound: null }),
         },
       })
+      // The response is the raw RSC payload, whose root row carries the
+      // action's return value as a plain JSON string.
       const body = await response.text()
-      const returnValue = body.match(/"returnValue":(\{"ok".*?\})\}$/m)?.[1]
-      expect(JSON.parse(returnValue!)).toEqual({
-        ok: true,
-        data: 'echo: function () { [omitted code] }',
-      })
+      expect(body).toContain('"echo: function () { [omitted code] }"')
+      expect(body).not.toContain('inline-action-body')
     })
   }
 
