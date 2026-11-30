@@ -2243,11 +2243,12 @@ function vitePluginUseServer(
         code += `
   ${key}: async () => {
     const {${exports}} = await import(${id});
-    return {${exports}};
+    return Object.assign(Object.create(null), {${exports}});
   },
 `
       }
-      code = `export default {${code}};\n`
+      // null prototype so a client-supplied id never resolves an inherited name
+      code = `export default Object.assign(Object.create(null), {${code}});\n`
       return { code, map: null }
     }),
   ]
