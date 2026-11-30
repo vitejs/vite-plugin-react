@@ -1,11 +1,15 @@
 import { expect, test } from '@playwright/test'
-import { type Fixture, useFixture } from './fixture'
+import { setupInlineFixture, type Fixture, useFixture } from './fixture'
 import { waitForHydration } from './helper'
 
 // `loadServerAction` resolves a client-supplied `<module>#<export>` id, so
 // names inherited from `Object.prototype` must not resolve to anything.
 test.describe(() => {
-  const root = 'examples/starter'
+  const root = 'examples/e2e/temp/server-reference-lookup'
+
+  test.beforeAll(async () => {
+    await setupInlineFixture({ src: 'examples/starter', dest: root })
+  })
 
   function defineLookupTest(f: Fixture) {
     test('server reference lookup ignores inherited names', async ({
