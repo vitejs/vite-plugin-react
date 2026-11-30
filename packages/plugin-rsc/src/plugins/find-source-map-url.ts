@@ -4,7 +4,6 @@ import {
   type Plugin,
   type ViteDevServer,
 } from 'vite'
-import { ESModulesEvaluator } from 'vite/module-runner'
 
 //
 // support findSourceMapURL
@@ -68,13 +67,15 @@ async function findSourceMapURL(
     // evaluator's `startOffset`. The offset differs between Vite versions
     // (2 lines before Vite 8.1.3, 3 lines after `"use strict";` was moved to
     // its own line in https://github.com/vitejs/vite/pull/22828).
+    // The runner of a non-runnable environment isn't reachable here, so keep
+    // the previous 2 lines for it.
     // https://github.com/vitejs/vite/blob/d94e7b25564abb81ab7b921d4cd44d0f0d22fec4/packages/vite/src/shared/utils.ts#L58-L69
     // https://github.com/vitejs/vite/blob/d94e7b25564abb81ab7b921d4cd44d0f0d22fec4/packages/vite/src/node/ssr/fetchModule.ts#L142-L146
     map = mod?.transformResult?.map
     if (map && map.mappings) {
       const startOffset = isRunnableDevEnvironment(environment)
         ? (environment.runner.evaluator.startOffset ?? 0)
-        : new ESModulesEvaluator().startOffset
+        : 2
       map = {
         ...map,
         mappings: (';'.repeat(startOffset) + map.mappings) as any,
