@@ -93,22 +93,19 @@ const serverReferenceCases: {
     // https://github.com/hi-ogawa/vite-plugins/issues/781#issuecomment-2849009525
     references: [
       {
-        // Rolldown currently resolves to the following arrow instead.
+        // Rolldown currently resolves to the end of the preceding statement
+        // because the registration replacing the declaration has no mapping.
         name: 'inline-directive',
-        rolldown: '/src/features/inline-directive/server.tsx:10:8',
+        rolldown: '/src/features/inline-directive/server.tsx:3:19',
         rollup: '/src/features/inline-directive/server.tsx:5:2',
       },
       {
-        // Rolldown currently resolves to the rendered section instead.
         name: 'inline-arrow',
-        rolldown: '/src/features/inline-directive/server.tsx:16:4',
-        rollup: '/src/features/inline-directive/server.tsx:10:8',
+        rolldown: '/src/features/inline-directive/server.tsx:10:8',
       },
       {
-        // Rolldown currently resolves to the end of the JSX element instead.
         name: 'inline-function-expression',
-        rolldown: '/src/features/inline-directive/server.tsx:32:11',
-        rollup: '/src/features/inline-directive/server.tsx:28:12',
+        rolldown: '/src/features/inline-directive/server.tsx:28:12',
       },
     ],
   },
