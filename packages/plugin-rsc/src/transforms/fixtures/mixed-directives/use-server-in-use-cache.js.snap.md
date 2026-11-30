@@ -41,11 +41,12 @@ export { defaultAction };
 import { cache as $cache, register as $registerCache } from "cache-runtime";
 async function defaultAction() {}
 
-export const overrideAction = /* #__PURE__ */ $registerServer($$hoist_0_overrideAction, "$$hoist_0_overrideAction");
+export const overrideAction = $$hoist_0_overrideAction;
 defaultAction = /* #__PURE__ */ $registerCache($cache(defaultAction), "defaultAction");
 export { defaultAction };
 
-;export async function $$hoist_0_overrideAction() {
+;$registerServer($$hoist_0_overrideAction, "$$hoist_0_overrideAction");
+export async function $$hoist_0_overrideAction() {
   'use server'
 };
 /* #__PURE__ */ Object.defineProperty($$hoist_0_overrideAction, "name", { value: "overrideAction" });

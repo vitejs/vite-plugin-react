@@ -19,10 +19,11 @@ export default function App() {
 ```js
 const now = Date.now()
 export default function App() {
-  return /* #__PURE__ */ $runtime($$hoist_0_anonymous_server_function, "<id>", "$$hoist_0_anonymous_server_function")
+  return $$hoist_0_anonymous_server_function
 }
 
-;export function $$hoist_0_anonymous_server_function(mesg) {
+;$runtime($$hoist_0_anonymous_server_function, "<id>", "$$hoist_0_anonymous_server_function");
+export function $$hoist_0_anonymous_server_function(mesg) {
     'use server'
     console.log('%s', mesg, now)
   };

@@ -20,11 +20,12 @@ export default function App() {
 ```js
 export default function App() {
   const a = 'test'
-  const log = /* #__PURE__ */ $runtime($$hoist_0_log, "<id>", "$$hoist_0_log").bind(null, a);
+  const log = $$hoist_0_log.bind(null, a);
   return log
 }
 
-;export async function $$hoist_0_log(a, mesg) {
+;$runtime($$hoist_0_log, "<id>", "$$hoist_0_log");
+export async function $$hoist_0_log(a, mesg) {
     'use server'
     console.log('%s', mesg, a)
   };

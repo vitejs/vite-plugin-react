@@ -37,9 +37,12 @@ export function transformServerActionServer(
     })
     return { ...result, exportNames: result.referenceNames }
   }
+  // Register inline functions once at module initialization, like the
+  // module-level path above, rather than each time their source site runs.
   const result = transformHoistInlineDirective(input, ast, {
     ...options,
     directive: 'use server',
+    runtimeMode: 'effect',
   })
   return { ...result, referenceNames: result.names }
 }

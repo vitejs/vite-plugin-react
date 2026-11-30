@@ -31,10 +31,20 @@ export type TransformHoistInlineDirectiveOptions = {
   /** Keep generated hoisted declarations module-local instead of exporting them. */
   noExport?: boolean
   /**
-   * Evaluate the runtime expression once during module initialization.
-   * The expression can reference imports and the hoisted implementation, but
-   * must not depend on other module-local initialization.
+   * Where the runtime expression is evaluated.
+   *
+   * - `'source'` (default): at the source site, each time it is reached.
+   * - `'hoist'`: once during module initialization, as the canonical binding
+   *   of a private implementation. The expression can reference imports and
+   *   the hoisted implementation, but must not depend on other module-local
+   *   initialization.
+   * - `'effect'`: once during module initialization, as a statement next to
+   *   the hoisted function, which stays the canonical binding. The runtime
+   *   result is discarded, so this suits runtimes that annotate and return the
+   *   same function, such as `registerServerReference`.
    */
+  runtimeMode?: 'source' | 'hoist' | 'effect'
+  /** Same as `runtimeMode: 'hoist'`. */
   hoistRuntime?: boolean
 }
 
@@ -105,7 +115,7 @@ export type TransformHoistInlineDirectiveResult = {
  * In this second sketch, `__ENCODE__(...)` and `__DECODE__(...)` likewise
  * represent the expressions returned by those code-generation callbacks.
  *
- * With `hoistRuntime`, the runtime result becomes the module-level binding and
+ * With `runtimeMode: 'hoist'` (or `hoistRuntime`), the runtime result becomes the module-level binding and
  * the moved function becomes its private implementation:
  *
  * ```js
@@ -115,6 +125,21 @@ export type TransformHoistInlineDirectiveResult = {
  * }
  * export const $$hoist_0_action = __RUNTIME__($$hoist_0_action$$impl)
  * async function $$hoist_0_action$$impl(x, y) {
+ *   "use server"
+ *   return x + y
+ * }
+ * ```
+ *
+ * With `runtimeMode: 'effect'`, the hoisted function stays the canonical binding and
+ * the runtime expression runs once as a module-level statement instead:
+ *
+ * ```js
+ * function Component() {
+ *   const x = 1
+ *   const action = $$hoist_0_action.bind(null, x)
+ * }
+ * __RUNTIME__($$hoist_0_action);
+ * export async function $$hoist_0_action(x, y) {
  *   "use server"
  *   return x + y
  * }
@@ -147,6 +172,8 @@ export function transformHoistInlineDirective(
   // Build the complete scope tree once so each hoisted function can distinguish
   // closure captures from module bindings and globals, which remain in scope.
   const scopeTree = buildScopeTree(ast)
+  const runtimeMode =
+    options.runtimeMode ?? (options.hoistRuntime ? 'hoist' : 'source')
   const names: string[] = []
   const runtimeHoists: string[] = []
 
@@ -217,26 +244,27 @@ export function transformHoistInlineDirective(
         // Hoisted runtimes need two module bindings: a private function for the
         // original body and a canonical binding for the runtime result. The
         // default path keeps the original single generated function binding.
-        const implementationName = options.hoistRuntime
-          ? `${newName}$$impl`
-          : newName
+        const implementationName =
+          runtimeMode === 'hoist' ? `${newName}$$impl` : newName
+        const runtimeExpression = runtime(implementationName, newName, {
+          directiveMatch: match,
+          valueNode: node,
+          bindVars: bindVars.map((b) => b.root),
+        })
+        // An effect statement must not be annotated pure, so that it is kept.
+        // It precedes the function declaration, which is hoisted, and shares
+        // the original function's start mapping as the registration site.
+        const runtimeEffect =
+          runtimeMode === 'effect' ? `${runtimeExpression};\n` : ''
         output.update(
           node.start,
           node.body.start,
-          `\n;${options.noExport || options.hoistRuntime ? '' : 'export '}${
+          `\n;${runtimeEffect}${options.noExport || runtimeMode === 'hoist' ? '' : 'export '}${
             node.async ? 'async ' : ''
           }function${node.generator ? '*' : ''} ${implementationName}(${newParams}) `,
         )
-        const runtimeCode = `/* #__PURE__ */ ${runtime(
-          implementationName,
-          newName,
-          {
-            directiveMatch: match,
-            valueNode: node,
-            bindVars: bindVars.map((b) => b.root),
-          },
-        )}`
-        if (options.hoistRuntime) {
+        const runtimeCode = `/* #__PURE__ */ ${runtimeExpression}`
+        if (runtimeMode === 'hoist') {
           runtimeHoists.push(
             `${options.noExport ? '' : 'export '}const ${newName} = ${runtimeCode};\n`,
           )
@@ -256,8 +284,8 @@ export function transformHoistInlineDirective(
         //   const someFn = () => { .... }
         //     ⬇️
         //   const someFn = __WRAP__($$hoist_0_someFn).bind(null, x, y)
-        //   const someFn = $$hoist_0_someFn.bind(null, x, y)           // with hoistRuntime
-        let newCode = options.hoistRuntime ? newName : runtimeCode
+        //   const someFn = $$hoist_0_someFn.bind(null, x, y)           // with 'hoist' or 'effect'
+        let newCode = runtimeMode === 'source' ? runtimeCode : newName
         if (bindVars.length > 0) {
           const bindArgs = options.encode
             ? options.encode(
@@ -316,7 +344,7 @@ export function transformHoistInlineDirective(
   }
 
   // Expose the canonical generated names. They identify the moved functions by
-  // default or the runtime result bindings under hoistRuntime. Both are exports
+  // default or the runtime result bindings under 'hoist'. Both are exports
   // unless noExport is set, so callers can also track them as runtime references.
   return {
     output,

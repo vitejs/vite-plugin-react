@@ -24,7 +24,7 @@ export function ServerProvider() {
 ```js
 const AI = {
   actions: {
-    foo: /* #__PURE__ */ $runtime($$hoist_0_anonymous_server_function, "<id>", "$$hoist_0_anonymous_server_function"),
+    foo: $$hoist_0_anonymous_server_function,
   },
 }
 
@@ -32,7 +32,8 @@ export function ServerProvider() {
   return AI
 }
 
-;export async function $$hoist_0_anonymous_server_function() {
+;$runtime($$hoist_0_anonymous_server_function, "<id>", "$$hoist_0_anonymous_server_function");
+export async function $$hoist_0_anonymous_server_function() {
       'use server'
       return 0
     };

@@ -20,11 +20,12 @@ export default function App() {
 ```js
 export default function App() {
   const rand = Math.random()
-  const log = /* #__PURE__ */ $runtime($$hoist_0_log, "<id>", "$$hoist_0_log").bind(null, rand)
+  const log = $$hoist_0_log.bind(null, rand)
   return log
 }
 
-;export async function $$hoist_0_log(rand, mesg) {
+;$runtime($$hoist_0_log, "<id>", "$$hoist_0_log");
+export async function $$hoist_0_log(rand, mesg) {
     'use server'
     console.log('%s', mesg, rand)
   };
