@@ -9,7 +9,11 @@ export type TransformServerActionServerOptions = {
   rejectNonAsyncFunction?: boolean
   encode?: (value: string, name: string) => string
   decode?: (value: string, name: string) => string
-  /** Register inline server functions during module initialization. */
+  /**
+   * Register inline server functions once when the module loads, so they are
+   * server references before any component defining them renders, the same as
+   * top-level `"use server"` exports.
+   */
   hoistRuntime?: boolean
 }
 

@@ -2135,9 +2135,6 @@ function vitePluginUseServer(
                   getServerReference().referenceKey,
                 )}, ${JSON.stringify(name)})`,
               rejectNonAsyncFunction: true,
-              // Register inline server functions when the module loads, like
-              // file-level "use server" exports, rather than each time the
-              // component defining them renders.
               hoistRuntime: true,
               encode: enableEncryption
                 ? (value, name) =>
