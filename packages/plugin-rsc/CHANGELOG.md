@@ -1,3 +1,23 @@
+## <small>[0.5.40](https://github.com/vitejs/vite-plugin-react/compare/plugin-rsc%400.5.39...plugin-rsc%400.5.40) (2026-11-30)</small>
+### Features
+
+* **rsc:** add `setResourceOptionsCallback` to set a nonce on css links and ssr preloads ([#1573](https://github.com/vitejs/vite-plugin-react/issues/1573)) ([447ab62](https://github.com/vitejs/vite-plugin-react/commit/447ab6208f5fd85968e8307735e1198ea17148c2))
+
+### Bug Fixes
+
+* **deps:** update all non-major dependencies ([#1556](https://github.com/vitejs/vite-plugin-react/issues/1556)) ([55585e4](https://github.com/vitejs/vite-plugin-react/commit/55585e4f69f91722df3412dc1f4e9b1ff7cbe325))
+* **rsc:** bound the server reference require memo ([#1588](https://github.com/vitejs/vite-plugin-react/issues/1588)) ([db09c53](https://github.com/vitejs/vite-plugin-react/commit/db09c53973ef7dd524701c99f246d38f59526e16))
+* **rsc:** don't load `virtual:vite-rsc/encryption-key` outside of server environment ([#1587](https://github.com/vitejs/vite-plugin-react/issues/1587)) ([80cbf1d](https://github.com/vitejs/vite-plugin-react/commit/80cbf1da20ac6d70709faa70268073d0cc67ceca))
+* **rsc:** isolate staging for concurrent builds (fix [#1559](https://github.com/vitejs/vite-plugin-react/issues/1559)) ([#1560](https://github.com/vitejs/vite-plugin-react/issues/1560)) ([50172fe](https://github.com/vitejs/vite-plugin-react/commit/50172feeab28c19054feacd258dde36bbd7be3ed))
+* **rsc:** limit `findSourceMapURL` to transformed modules ([#1586](https://github.com/vitejs/vite-plugin-react/issues/1586)) ([7f5128b](https://github.com/vitejs/vite-plugin-react/commit/7f5128b168400c55a0b272b3d38d8029eb9e59d6))
+* **rsc:** pass environment config for `isFileLoadingAllowed` ([#1584](https://github.com/vitejs/vite-plugin-react/issues/1584)) ([135fbb9](https://github.com/vitejs/vite-plugin-react/commit/135fbb94b7d9b541701bc20beea1c63d72fc8afb))
+* **rsc:** share assets manifest between server builds ([#1575](https://github.com/vitejs/vite-plugin-react/issues/1575)) ([980b726](https://github.com/vitejs/vite-plugin-react/commit/980b7261ca4c326491f822494cc39c7f77f8745c))
+
+### Tests
+
+* **rsc:** drop rolldown-specific client sourcemap expectation ([#1558](https://github.com/vitejs/vite-plugin-react/issues/1558)) ([2c6e034](https://github.com/vitejs/vite-plugin-react/commit/2c6e0345c4ce87b6297c53333344eede7285d213))
+* **rsc:** keep csp nonce meta across client navigation in example ([#1576](https://github.com/vitejs/vite-plugin-react/issues/1576)) ([3a32fc2](https://github.com/vitejs/vite-plugin-react/commit/3a32fc279cd9dcf79d27bd60ca3ce67e9b4fdd4a))
+
 ## <small>[0.5.39](https://github.com/vitejs/vite-plugin-react/compare/plugin-rsc%400.5.38...plugin-rsc%400.5.39) (2026-11-05)</small>
 ### Features
 
