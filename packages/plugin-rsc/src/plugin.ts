@@ -2135,6 +2135,7 @@ function vitePluginUseServer(
                   getServerReference().referenceKey,
                 )}, ${JSON.stringify(name)})`,
               rejectNonAsyncFunction: true,
+              hoistRuntime: true,
               encode: enableEncryption
                 ? (value, name) =>
                     `__vite_rsc_encryption_runtime.encryptActionBoundArgs(${value}, ${JSON.stringify(getActionId(name))})`
