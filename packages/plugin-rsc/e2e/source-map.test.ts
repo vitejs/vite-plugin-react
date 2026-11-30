@@ -89,20 +89,20 @@ const serverReferenceCases: {
   },
   {
     route: '/inline-directive',
-    // Inline server functions are registered at module scope, so the location
-    // React records at registration resolves to the start of the module.
+    // Inline server functions are registered at module scope, and the
+    // registration maps back to the start of the inline function.
     references: [
       {
         name: 'inline-directive',
-        rolldown: '/src/features/inline-directive/server.tsx:0:0',
+        rolldown: '/src/features/inline-directive/server.tsx:5:2',
       },
       {
         name: 'inline-arrow',
-        rolldown: '/src/features/inline-directive/server.tsx:0:0',
+        rolldown: '/src/features/inline-directive/server.tsx:10:22',
       },
       {
         name: 'inline-function-expression',
-        rolldown: '/src/features/inline-directive/server.tsx:0:0',
+        rolldown: '/src/features/inline-directive/server.tsx:28:20',
       },
     ],
   },

@@ -148,7 +148,6 @@ export function transformHoistInlineDirective(
   // closure captures from module bindings and globals, which remain in scope.
   const scopeTree = buildScopeTree(ast)
   const names: string[] = []
-  const runtimeHoists: string[] = []
 
   walk(ast, {
     enter(node, parent) {
@@ -220,13 +219,6 @@ export function transformHoistInlineDirective(
         const implementationName = options.hoistRuntime
           ? `${newName}$$impl`
           : newName
-        output.update(
-          node.start,
-          node.body.start,
-          `\n;${options.noExport || options.hoistRuntime ? '' : 'export '}${
-            node.async ? 'async ' : ''
-          }function${node.generator ? '*' : ''} ${implementationName}(${newParams}) `,
-        )
         const runtimeCode = `/* #__PURE__ */ ${runtime(
           implementationName,
           newName,
@@ -236,10 +228,35 @@ export function transformHoistInlineDirective(
             bindVars: bindVars.map((b) => b.root),
           },
         )}`
+        const header = `\n;${options.noExport || options.hoistRuntime ? '' : 'export '}${
+          node.async ? 'async ' : ''
+        }function${node.generator ? '*' : ''} ${implementationName}(${newParams}) `
+        // In the original location, the function becomes a reference to its
+        // runtime binding (see `newCode` below). Usually that code is placed
+        // before `node.start`.
+        let newCodePosition = node.start
         if (options.hoistRuntime) {
-          runtimeHoists.push(
+          // Write the runtime binding over the first character of the function
+          // and move it to the module top. MagicString maps replaced text to
+          // the start of the replaced range, so the registration call keeps the
+          // original function's source location (e.g. React records the
+          // caller of `registerServerReference` as the reference's location).
+          output.update(
+            node.start,
+            node.start + 1,
             `${options.noExport ? '' : 'export '}const ${newName} = ${runtimeCode};\n`,
           )
+          output.update(node.start + 1, node.body.start, header)
+          const hoistPosition = getRuntimeHoistPosition(ast)
+          if (node.start === hoistPosition) {
+            // The function is the first statement, so the binding is already
+            // at the top. Place the original-location code after it.
+            newCodePosition = node.start + 1
+          } else {
+            output.move(node.start, node.start + 1, hoistPosition)
+          }
+        } else {
+          output.update(node.start, node.body.start, header)
         }
         output.appendLeft(
           node.end,
@@ -247,7 +264,12 @@ export function transformHoistInlineDirective(
             originalName,
           )} });\n`,
         )
-        output.move(node.start, node.end, input.length)
+        // Under hoistRuntime, the first character already holds the runtime binding.
+        output.move(
+          options.hoistRuntime ? node.start + 1 : node.start,
+          node.end,
+          input.length,
+        )
 
         // Replace the original function with either the hoisted runtime result
         // or the runtime expression for its hoisted declaration. Bind closure
@@ -305,15 +327,10 @@ export function transformHoistInlineDirective(
             newCode = `${newCode}\nexport default ${declName};`
           }
         }
-        output.appendLeft(node.start, newCode)
+        output.appendLeft(newCodePosition, newCode)
       }
     },
   })
-
-  if (runtimeHoists.length > 0) {
-    // Define hoisted runtime wrappers after leading directives.
-    output.prependLeft(getRuntimeHoistPosition(ast), runtimeHoists.join(''))
-  }
 
   // Expose the canonical generated names. They identify the moved functions by
   // default or the runtime result bindings under hoistRuntime. Both are exports
