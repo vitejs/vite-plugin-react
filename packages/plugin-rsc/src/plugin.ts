@@ -2238,12 +2238,14 @@ function vitePluginUseServer(
       for (const meta of manager.serverReferences.metaMap.values()) {
         const key = JSON.stringify(meta.referenceKey)
         const id = JSON.stringify(meta.importId)
-        const exports = meta.exportNames
-          .map((name) => (name === 'default' ? 'default: _default' : name))
+        // read by key, not destructured: an export name can be a reserved
+        // word (`export { _delete as delete }`), which is not a binding
+        const exports = [...meta.exportNames]
           .sort()
+          .map((name) => `${JSON.stringify(name)}: m[${JSON.stringify(name)}]`)
         code += `
   ${key}: async () => {
-    const {${exports}} = await import(${id});
+    const m = await import(${id});
     return Object.assign(Object.create(null), {${exports}});
   },
 `
