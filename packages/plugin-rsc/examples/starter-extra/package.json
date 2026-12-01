@@ -25,6 +25,6 @@
     "@vitejs/plugin-rsc": "latest",
     "rsc-html-stream": "^0.0.8",
     "vite": "^8.4.0",
-    "wrangler": "^4.168.0"
+    "wrangler": "^4.169.1"
   }
 }
