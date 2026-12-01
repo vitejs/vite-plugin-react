@@ -1,3 +1,15 @@
+## <small>[0.5.41](https://github.com/vitejs/vite-plugin-react/compare/plugin-rsc%400.5.40...plugin-rsc%400.5.41) (2026-12-01)</small>
+### Bug Fixes
+
+* **rsc:** only resolve own properties in server reference lookups ([#1597](https://github.com/vitejs/vite-plugin-react/issues/1597)) ([d49c29b](https://github.com/vitejs/vite-plugin-react/commit/d49c29bad398255a71492bae8e57c72b1bfe2857))
+* **rsc:** register inline server functions at module scope ([#1598](https://github.com/vitejs/vite-plugin-react/issues/1598)) ([c832fca](https://github.com/vitejs/vite-plugin-react/commit/c832fca51492ba81aeb6156a57542ef09f102424))
+* **rsc:** use module runner start offset for server source maps ([#1600](https://github.com/vitejs/vite-plugin-react/issues/1600)) ([08053b4](https://github.com/vitejs/vite-plugin-react/commit/08053b42c54702ff1d8d48664435fca1e6e3ff00))
+
+### Miscellaneous Chores
+
+* **deps:** update all non-major dependencies ([#1594](https://github.com/vitejs/vite-plugin-react/issues/1594)) ([1012150](https://github.com/vitejs/vite-plugin-react/commit/101215073a899ab49af8531473670cafb338ce5b))
+* **deps:** update dependency @types/react to ^19.3.3 ([#1595](https://github.com/vitejs/vite-plugin-react/issues/1595)) ([814a97d](https://github.com/vitejs/vite-plugin-react/commit/814a97d63e4963b500d0cc87468c0f91b28dcd07))
+
 ## <small>[0.5.40](https://github.com/vitejs/vite-plugin-react/compare/plugin-rsc%400.5.39...plugin-rsc%400.5.40) (2026-11-30)</small>
 ### Features
 
