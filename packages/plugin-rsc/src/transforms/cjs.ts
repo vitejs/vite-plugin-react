@@ -28,10 +28,13 @@ function __cjs_interop__(m: any) {
 
 const CJS_INTEROP_HELPER = __cjs_interop__.toString().replace(/\n\s*/g, '')
 
+// `esm: true` lowers `require()` in an ESM dependency (e.g. `@clerk/nextjs` calls `require("server-only")`)
+// without the CJS wrapper. Such a module loaded fine as long as `require()` didn't run,
+// so a hoisted `require()` keeps a load error until it's called and only a static specifier is hoisted.
 export function transformCjsToEsm(
   code: string,
   viteAst: ESTree.Program,
-  options: { id: string },
+  options: { id: string; esm?: boolean },
 ): { output: MagicString } {
   const ast = viteAst as unknown as Program
   const output = new MagicString(code)
@@ -52,10 +55,13 @@ export function transformCjsToEsm(
       ) {
         let isTopLevel = true
         for (const parent of parentNodes) {
+          // class fields and static blocks don't allow `await` either
           if (
             parent.type === 'FunctionExpression' ||
             parent.type === 'FunctionDeclaration' ||
-            parent.type === 'ArrowFunctionExpression'
+            parent.type === 'ArrowFunctionExpression' ||
+            parent.type === 'PropertyDefinition' ||
+            parent.type === 'StaticBlock'
           ) {
             isTopLevel = false
           }
@@ -75,6 +81,20 @@ export function transformCjsToEsm(
             '(__cjs_interop__(await import',
           )
           output.appendRight(node.end, '))')
+        } else if (options.esm) {
+          const arg = node.arguments[0]!
+          if (
+            !(arg.type === 'Literal' && typeof arg.value === 'string') &&
+            !(arg.type === 'TemplateLiteral' && arg.expressions.length === 0)
+          ) {
+            return
+          }
+          const hoisted = `__cjs_to_esm_hoist_${hoistIndex}`
+          hoistedCodes.push(
+            `const ${hoisted} = await import(${code.slice(arg.start, arg.end)}).then((m) => () => __cjs_interop__(m), (e) => () => { throw e });\n`,
+          )
+          output.update(node.start, node.end, `${hoisted}()`)
+          hoistIndex++
         } else {
           // hoist non top-level `require` to top-level
           const hoisted = `__cjs_to_esm_hoist_${hoistIndex}`
@@ -94,6 +114,16 @@ export function transformCjsToEsm(
       parentNodes.pop()!
     },
   })
+  if (options.esm) {
+    if (!output.hasChanged()) return { output }
+    // insert after hashbang and directive prologue (e.g. "use client")
+    const first = ast.body.find((node) => !('directive' in node))
+    output.appendLeft(
+      first ? first.start : code.length,
+      `${CJS_INTEROP_HELPER}\n` + hoistedCodes.join(''),
+    )
+    return { output }
+  }
   // TODO: prepend after shebang
   for (const hoisted of hoistedCodes.reverse()) {
     output.prepend(hoisted)
