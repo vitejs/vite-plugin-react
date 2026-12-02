@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 6.3.1 (2026-12-02)
+
 ### Register `/@react-refresh` as a safe module for `server.fs.strict: 'extended'` ([#1593](https://github.com/vitejs/vite-plugin-react/pull/1593))
 
 With Vite 8.4's `server.fs.strict: 'extended'`, the refresh runtime was denied and HMR stopped working.
