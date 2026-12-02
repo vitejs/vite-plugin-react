@@ -67,6 +67,28 @@ describe(transformProxyExport, () => {
     ).rejects.toThrow('unsupported non async function')
   })
 
+  test('reserved word export name', async () => {
+    const input = `
+async function _delete() {}
+export async function list() {}
+export { _delete as delete }
+`
+    const result = await testTransform(input)
+    expect(result.exportNames).toEqual(['list', 'delete'])
+    // the proxy module itself must parse: `export const delete` does not
+    await expect(parseAstAsync(result.output)).resolves.toBeTruthy()
+    expect(result.output).toMatchInlineSnapshot(`
+      "
+
+      export const list = /* #__PURE__ */ $$proxy("<id>", "list");
+
+      const $$proxy_delete = /* #__PURE__ */ $$proxy("<id>", "delete");
+      export { $$proxy_delete as delete };
+
+      "
+    `)
+  })
+
   test('export string name throws', async () => {
     const input = `
 const x = 0;
