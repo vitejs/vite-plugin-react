@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Register `/@react-refresh` as a safe module for `server.fs.strict: 'extended'` ([#1593](https://github.com/vitejs/vite-plugin-react/pull/1593))
+
+With Vite 8.4's `server.fs.strict: 'extended'`, the refresh runtime was denied and HMR stopped working.
+
 ## 6.3.0 (2026-11-09)
 
 ### Make `reactCompilerPreset` work with `@rolldown/plugin-babel`'s `parallel` option ([#1549](https://github.com/vitejs/vite-plugin-react/pull/1549))

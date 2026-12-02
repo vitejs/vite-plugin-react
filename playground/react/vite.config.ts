@@ -2,7 +2,11 @@ import react from '@vitejs/plugin-react'
 import type { UserConfig } from 'vite'
 
 const config: UserConfig = {
-  server: { port: 8902 /* Should be unique */ },
+  server: {
+    port: 8902 /* Should be unique */,
+    // ensure the refresh runtime passes the extended access check
+    fs: { strict: 'extended' },
+  },
   mode: 'development',
   plugins: [
     react(),
