@@ -166,10 +166,14 @@ test.describe('dev-inconsistent-client-optimization', () => {
   })
 
   test('show warning', async ({ page }) => {
-    await page.goto(f.url())
-    expect(f.proc().stderr()).toContain(
+    await page.request.get(f.url())
+    expect(f.proc().stderr()).not.toContain(
       'client component dependency is inconsistently optimized.',
     )
+    await page.goto(f.url())
+    await expect
+      .poll(() => f.proc().stderr())
+      .toContain('client component dependency is inconsistently optimized.')
   })
 })
 
