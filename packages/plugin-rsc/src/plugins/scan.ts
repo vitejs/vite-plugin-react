@@ -16,6 +16,14 @@ export function scanBuildStripPlugin({
     name: 'rsc:scan-strip',
     apply: 'build',
     enforce: 'post',
+    options(options) {
+      // Modules kept for their dynamic imports can reference exports that
+      // scan-strip removed from their static dependencies. Scan output is discarded.
+      if (manager.isScanBuild) return { ...options, shimMissingExports: true }
+    },
+    onLog(_level, log) {
+      if (manager.isScanBuild && log.code === 'SHIMMED_EXPORT') return false
+    },
     transform: {
       filter: {
         id: { exclude: exactRegex('\0rolldown/runtime.js') },
@@ -23,7 +31,7 @@ export function scanBuildStripPlugin({
       async handler(code, _id, _options) {
         if (!manager.isScanBuild) return
         const output = await transformScanBuildStrip(code)
-        return { code: output, map: { mappings: '' } }
+        if (output !== code) return { code: output, map: { mappings: '' } }
       },
     },
   }
@@ -34,6 +42,11 @@ const importGlobRE = /\bimport\.meta\.glob(?:<\w+>)?\s*\(/g
 
 export async function transformScanBuildStrip(code: string): Promise<string> {
   const [imports] = esModuleLexer.parse(code)
+  // A literal import() can be unreachable after the bundler replaces a
+  // build-time define. Hoisting it into a static import forces resolution.
+  if (imports.some((e) => e.type === 'dynamic' && e.specifier && !e.glob)) {
+    return code
+  }
   let output = imports
     // skip template literal globs, e.g. import(`./${x}.js`) as "./*.js",
     // which are not resolvable module ids
