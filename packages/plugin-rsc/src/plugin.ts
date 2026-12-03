@@ -25,7 +25,7 @@ import {
   normalizePath,
   parseAstAsync,
 } from 'vite'
-import { crawlFrameworkPkgs } from 'vitefu'
+import { crawlFrameworkPkgs, findClosestPkgJsonPath } from 'vitefu'
 import vitePluginRscCore from './core/plugin'
 import type { ResourceOptionsCallback } from './core/shared'
 import { cjsModuleRunnerPlugin } from './plugins/cjs'
@@ -1515,6 +1515,7 @@ function vitePluginUseClient(
     useClientPluginOptions.environment?.browser ?? 'client'
 
   let optimizerMetadata: CustomOptimizerMetadata | undefined
+  const clientPackageModules = new Set<string>()
 
   // TODO: warning for late optimizer discovery
   function warnInoncistentClientOptimization(
@@ -1750,6 +1751,75 @@ function vitePluginUseClient(
     },
     {
       name: 'rsc:virtual-client-in-server-package',
+      resolveId: {
+        order: 'pre',
+        async handler(source, importer, options) {
+          if (
+            this.environment.mode !== 'dev' ||
+            this.environment.name !== browserEnvironmentName ||
+            !importer ||
+            !clientPackageModules.has(cleanUrl(importer)) ||
+            source.includes('?') ||
+            source.includes('\0')
+          )
+            return
+          const optimizer = this.environment.depsOptimizer
+          if (!optimizer || optimizer.options.noDiscovery) return
+          const resolved = await this.resolve(source, importer, options)
+          if (!resolved || resolved.external) return resolved
+          const id = cleanUrl(resolved.id)
+          if (
+            !id.includes('/node_modules/') ||
+            (resolved.id !== id &&
+              !/^\?v=[\da-f]+$/.test(resolved.id.slice(id.length))) ||
+            optimizer.isOptimizedDepFile(id) ||
+            !/\.[cm]?js$/.test(id) ||
+            !isFileLoadingAllowed(this.environment.config, id)
+          )
+            return resolved
+          clientPackageModules.add(id)
+          const subpath = id.split('/node_modules/').at(-1)!
+          if (
+            optimizer.options.exclude?.some((excluded) =>
+              [source, subpath].some(
+                (id) => id === excluded || id.startsWith(excluded + '/'),
+              ),
+            )
+          )
+            return resolved
+          if (id.endsWith('.mjs')) return resolved
+          if (!id.endsWith('.cjs')) {
+            // A plugin can resolve a filename but supply non-JavaScript source
+            // or no file on disk. Leave it to the normal transform pipeline.
+            try {
+              const code = await fs.promises.readFile(id, 'utf8')
+              if (
+                !/\b(?:require|exports)\b/.test(code) ||
+                esModuleLexer.parse(code)[3]
+              )
+                return resolved
+              const pkg = await findClosestPkgJsonPath(path.dirname(id))
+              if (
+                pkg &&
+                JSON.parse(await fs.promises.readFile(pkg, 'utf8')).type ===
+                  'module'
+              )
+                return resolved
+            } catch {
+              return resolved
+            }
+          }
+          // Prebundle the CommonJS dependency, not the ESM boundary: the
+          // latter still needs Vite transforms such as import.meta.glob.
+          const key = `vite-rsc-cjs-${hashString(id)}`
+          return {
+            ...resolved,
+            id: optimizer.getOptimizedDepId(
+              optimizer.registerMissingImport(key, id),
+            ),
+          }
+        },
+      },
       load: {
         filter: {
           id: prefixRegex('\0virtual:vite-rsc/client-in-server-package-proxy/'),
@@ -1765,6 +1835,12 @@ function vitePluginUseClient(
                 '\0virtual:vite-rsc/client-in-server-package-proxy/'.length,
               ),
             )
+            if (
+              this.environment.name === browserEnvironmentName &&
+              manager.clientReferenceMetaMap[id]
+            ) {
+              clientPackageModules.add(id)
+            }
             // TODO: avoid `export default undefined`
             return `
             export * from ${JSON.stringify(id)};
