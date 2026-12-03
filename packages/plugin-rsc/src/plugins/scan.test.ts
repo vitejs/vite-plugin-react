@@ -28,6 +28,15 @@ export default "foo";
     `)
   })
 
+  it('preserves globs in consecutive modules', async () => {
+    for (const path of ['./a/*.tsx', './b/*.tsx']) {
+      const glob = `import.meta.glob('${path}')`
+      expect(await transformScanBuildStrip(`export default ${glob}`)).toContain(
+        glob,
+      )
+    }
+  })
+
   it('skips template literal glob imports', async () => {
     const input = `\
 import("./a.js")
