@@ -86,6 +86,14 @@ import { createRpcServer } from './utils/rpc'
 const isRolldownVite = 'rolldownVersion' in vite
 
 const BUILD_ASSETS_MANIFEST_NAME = '__vite_rsc_assets_manifest.js'
+const ENTRIES_MANIFEST_NAME = '__vite_rsc_entries_manifest.mjs'
+
+function hasCustomEntryFileNames(config: Pick<ResolvedConfig, 'build'>) {
+  const output = config.build.rollupOptions.output
+  return (Array.isArray(output) ? output : [output]).some(
+    (options) => options?.entryFileNames != null,
+  )
+}
 
 type ClientReferenceMeta = {
   importId: string
@@ -780,12 +788,19 @@ export default function vitePluginRsc(
           environmentName: 'rsc',
           entryName: 'index',
         }
+        const config = manager.config.environments[options.environmentName]!
+        const hasManifest = fs.existsSync(
+          path.join(config.build.outDir, ENTRIES_MANIFEST_NAME),
+        )
         const entryFile = path.join(
-          manager.config.environments[options.environmentName]!.build.outDir,
-          `${options.entryName}.js`,
+          config.build.outDir,
+          hasManifest ? ENTRIES_MANIFEST_NAME : `${options.entryName}.js`,
         )
         const entry = pathToFileURL(entryFile).href
-        const mod = await import(/* @vite-ignore */ entry)
+        const imported = await import(/* @vite-ignore */ entry)
+        const mod = hasManifest
+          ? await imported.default[options.entryName]()
+          : imported
         const fetchHandler = getFetchHandlerExport(mod)
         const handler = toNodeHandler(fetchHandler)
 
@@ -1003,10 +1018,7 @@ export default function vitePluginRsc(
                   JSON.stringify({
                     fromEnv: this.environment.name,
                     toEnv: environmentName,
-                    // TODO: custom entyFileNames
-                    // we can probably use an intermediate file like "__vite_rsc_assets_manifest.js"
-                    // and generate during buildApp.
-                    targetFileName: `${targetName}.js`,
+                    targetName,
                   }) +
                   `:__vite_rsc_load_module_end__`,
               )
@@ -1030,12 +1042,14 @@ export default function vitePluginRsc(
           /[`'"]__vite_rsc_load_module_start__:([\s\S]*?):__vite_rsc_load_module_end__[`'"]/dg,
         )) {
           const markerString = evalValue(match[0])
-          const { fromEnv, toEnv, targetFileName } = JSON.parse(
+          const { fromEnv, toEnv, targetName } = JSON.parse(
             markerString.slice(
               '__vite_rsc_load_module_start__:'.length,
               -'__:vite_rsc_load_module_end__'.length,
             ),
           )
+          const target = config.environments[toEnv!]!
+          const customNames = hasCustomEntryFileNames(target)
           const importPath = normalizeRelativePath(
             path.relative(
               path.join(
@@ -1044,12 +1058,15 @@ export default function vitePluginRsc(
                 '..',
               ),
               path.join(
-                config.environments[toEnv!]!.build.outDir,
-                targetFileName,
+                target.build.outDir,
+                customNames ? ENTRIES_MANIFEST_NAME : `${targetName}.js`,
               ),
             ),
           )
-          const replacement = `(import(${JSON.stringify(importPath)}))`
+          const loadEntry = customNames
+            ? `.then(m => m.default[${JSON.stringify(targetName)}]())`
+            : ''
+          const replacement = `(import(${JSON.stringify(importPath)})${loadEntry})`
           const [start, end] = match.indices![0]!
           s.overwrite(start, end, replacement)
         }
@@ -1059,6 +1076,39 @@ export default function vitePluginRsc(
             map: s.generateMap({ hires: 'boundary' }),
           }
         }
+      },
+      generateBundle(_, bundle) {
+        if (manager.isScanBuild) return
+        const handler = rscPluginOptions.serverHandler
+        const isPreviewEnvironment =
+          handler !== false &&
+          this.environment.name === (handler?.environmentName ?? 'rsc')
+        if (
+          !isPreviewEnvironment &&
+          !hasCustomEntryFileNames(this.environment.config)
+        )
+          return
+        // Preview runs in a fresh process. Cross-environment imports may
+        // target a build that hasn't run yet. Record the final filenames here.
+        const entries: string[] = []
+        for (const chunk of Object.values(bundle)) {
+          if (chunk.type !== 'chunk' || !chunk.isEntry) continue
+          const specifier =
+            './' + chunk.fileName.split('/').map(encodeURIComponent).join('/')
+          entries.push(
+            `[${JSON.stringify(chunk.name)}]: () => import(${JSON.stringify(specifier)})`,
+          )
+        }
+        if (ENTRIES_MANIFEST_NAME in bundle) {
+          this.error(
+            `[vite-rsc] output filename '${ENTRIES_MANIFEST_NAME}' is reserved for the entry manifest`,
+          )
+        }
+        this.emitFile({
+          type: 'asset',
+          fileName: ENTRIES_MANIFEST_NAME,
+          source: `export default {\n${entries.join(',\n')}\n}\n`,
+        })
       },
     },
     {
