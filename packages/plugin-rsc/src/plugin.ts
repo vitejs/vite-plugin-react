@@ -66,6 +66,7 @@ import {
   cleanUrl,
   directRequestRE,
   evalValue,
+  normalizeResolvedIdToUrl,
   normalizeViteImportAnalysisUrl,
   prepareError,
   slash,
@@ -404,11 +405,23 @@ export function vitePluginRscMinimal(
             const parsed = parseReferenceValidationVirtual(id)
             assert(parsed)
             assert(this.environment.mode === 'dev')
-            if (parsed.type === 'client') {
-              const meta = Object.values(manager.clientReferenceMetaMap).find(
-                (meta) => meta.referenceKey === parsed.id,
-              )
-              if (meta) {
+            if (parsed.type === 'client' || parsed.type === 'browser') {
+              const reference = Object.entries(
+                manager.clientReferenceMetaMap,
+              ).find(([, meta]) => meta.referenceKey === parsed.id)
+              if (reference) {
+                if (
+                  parsed.type === 'browser' &&
+                  this.environment.config.consumer === 'client'
+                ) {
+                  // A static edge lets Vite assign the same HMR timestamp as
+                  // imports of this boundary from other client components.
+                  const [id] = reference
+                  const url = normalizeResolvedIdToUrl(this.environment, id, {
+                    id,
+                  })
+                  return `export * as default from ${JSON.stringify(url)}`
+                }
                 return `export {}`
               }
             }
