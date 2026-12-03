@@ -1515,22 +1515,9 @@ function vitePluginUseClient(
     useClientPluginOptions.environment?.browser ?? 'client'
 
   let optimizerMetadata: CustomOptimizerMetadata | undefined
-
-  // TODO: warning for late optimizer discovery
-  function warnInoncistentClientOptimization(
-    ctx: Rollup.TransformPluginContext,
-    id: string,
-  ) {
-    // path in metafile is relative to cwd
-    // https://github.com/vitejs/vite/blob/dd96c2cd831ecba3874458b318ad4f0a7f173736/packages/vite/src/node/optimizer/index.ts#L644
-    id = normalizePath(path.relative(process.cwd(), id))
-    if (optimizerMetadata?.ids.includes(id)) {
-      ctx.warn(
-        `client component dependency is inconsistently optimized. ` +
-          `It's recommended to add the dependency to 'optimizeDeps.exclude'.`,
-      )
-    }
-  }
+  const servedOutputs = new Set<string>()
+  const optimizedIds = new Set<string>()
+  const rawIds = new Set<string>()
 
   const debug = createDebug('vite-rsc:use-client')
 
@@ -1593,7 +1580,6 @@ function vitePluginUseClient(
               `internal client reference created through a package imported in '${this.environment.name}' environment: ${id}`,
             )
             id = cleanUrl(id)
-            warnInoncistentClientOptimization(this, id)
             importId = `/@id/__x00__virtual:vite-rsc/client-in-server-package-proxy/${encodeURIComponent(id)}`
             referenceKey = importId
           } else if (packageSource) {
@@ -1881,13 +1867,70 @@ function vitePluginUseClient(
     ...customOptimizerMetadataPlugin({
       setMetadata: (metadata) => {
         optimizerMetadata = metadata
+        servedOutputs.clear()
+        optimizedIds.clear()
       },
     }),
+    {
+      name: 'rsc:warn-inconsistent-client-optimization',
+      configureServer(server) {
+        const env = server.environments[browserEnvironmentName]!
+        const depsDir = path.join(server.config.cacheDir, 'deps')
+        function warn(id: string) {
+          server.config.logger.warnOnce(
+            `[vite-rsc] client component dependency is inconsistently optimized. ` +
+              `It's recommended to add the dependency to 'optimizeDeps.exclude'.\n  File: ${id}`,
+          )
+        }
+        server.middlewares.use((req, res, next) => {
+          if (req.method === 'GET' && req.url) {
+            const url = req.url.startsWith(server.config.base)
+              ? '/' + req.url.slice(server.config.base.length)
+              : req.url
+            const pathname = cleanUrl(url)
+            const optimized = env.depsOptimizer?.isOptimizedDepUrl(pathname)
+            if (
+              optimized ||
+              pathname.includes('/node_modules/') ||
+              pathname.startsWith('/@fs/')
+            ) {
+              res.once('finish', () => {
+                if (res.statusCode !== 200 && res.statusCode !== 304) return
+                const mod =
+                  env.moduleGraph.urlToModuleMap.get(url) ??
+                  env.moduleGraph.urlToModuleMap.get(pathname)
+                if (!mod?.id) return
+                const id = cleanUrl(mod.id)
+                if (optimized) {
+                  const output = normalizePath(path.relative(depsDir, id))
+                  const inputs = optimizerMetadata?.outputs?.[output]
+                  if (!inputs || servedOutputs.has(output)) return
+                  servedOutputs.add(output)
+                  for (const input of inputs) {
+                    optimizedIds.add(input)
+                    if (rawIds.has(input)) warn(input)
+                  }
+                } else if (
+                  manager.clientReferenceMetaMap[id]?.importId.startsWith(
+                    '/@id/__x00__virtual:vite-rsc/client-in-server-package-proxy/',
+                  )
+                ) {
+                  const input = normalizePath(path.relative(process.cwd(), id))
+                  rawIds.add(input)
+                  if (optimizedIds.has(input)) warn(input)
+                }
+              })
+            }
+          }
+          next()
+        })
+      },
+    },
   ]
 }
 
 type CustomOptimizerMetadata = {
-  ids: string[]
+  outputs: Record<string, string[]>
 }
 
 function customOptimizerMetadataPlugin({
@@ -1909,8 +1952,15 @@ function customOptimizerMetadataPlugin({
           // skip scan
           if (!result.metafile?.inputs || !build.initialOptions.outdir) return
 
-          const ids = Object.keys(result.metafile.inputs)
-          const metadata: CustomOptimizerMetadata = { ids }
+          const outputs = Object.fromEntries(
+            Object.entries(result.metafile.outputs).map(([file, info]) => [
+              normalizePath(path.relative(build.initialOptions.outdir!, file)),
+              Object.entries(info.inputs)
+                .filter(([, value]) => value.bytesInOutput > 0)
+                .map(([id]) => id),
+            ]),
+          )
+          const metadata: CustomOptimizerMetadata = { outputs }
           setMetadata(metadata)
           fs.writeFileSync(
             path.join(build.initialOptions.outdir, MEATADATA_FILE),
@@ -1924,12 +1974,19 @@ function customOptimizerMetadataPlugin({
   function optimizerPluginRolldown(): Rollup.Plugin {
     return {
       name: 'vite-rsc-metafile',
-      writeBundle(options) {
+      writeBundle(options, bundle) {
         assert(options.dir)
-        const ids = [...this.getModuleIds()].map((id) =>
-          normalizePath(path.relative(process.cwd(), id)),
+        const outputs = Object.fromEntries(
+          Object.values(bundle)
+            .filter((chunk) => chunk.type === 'chunk')
+            .map((chunk) => [
+              chunk.fileName,
+              chunk.moduleIds.map((id) =>
+                normalizePath(path.relative(process.cwd(), id)),
+              ),
+            ]),
         )
-        const metadata: CustomOptimizerMetadata = { ids }
+        const metadata: CustomOptimizerMetadata = { outputs }
         setMetadata(metadata)
         fs.writeFileSync(
           path.join(options.dir!, MEATADATA_FILE),
