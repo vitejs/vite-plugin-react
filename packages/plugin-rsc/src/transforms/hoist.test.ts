@@ -145,6 +145,20 @@ async function second() {
     ])
   })
 
+  it('captures member paths of locals named like Object methods', async () => {
+    const output = await testTransform(`
+function render(constructor, toString) {
+  return async () => {
+    'use server'
+    return [constructor.name, toString.length]
+  }
+}
+`)
+    expect(output).toContain(
+      '.bind(null, { name: constructor.name }, { length: toString.length })',
+    )
+  })
+
   it('exposes the source function node to the runtime', async () => {
     const input = `
 async function cached(value, { offset }, ...rest) {
