@@ -75,6 +75,15 @@ export function transformWrapExport(
   const exportNames: string[] = []
   const appendedCode: string[] = []
   const filter = options.filter ?? (() => true)
+  const generatedNames = new Set<string>()
+  let nextSuffix = 1
+
+  function uniqueGeneratedName(base: string) {
+    let name = base
+    while (generatedNames.has(name)) name = `${base}_${nextSuffix++}`
+    generatedNames.add(name)
+    return name
+  }
 
   /**
    * Strips a direct export declaration and emits assignments and exports at
@@ -141,13 +150,14 @@ export function transformWrapExport(
     meta: ModuleExportMeta = {},
   ) {
     exportNames.push(exportName)
+    const wrapped = uniqueGeneratedName(`$$wrap_${name}`)
     appendedCode.push(
-      `const $$wrap_${name} = /* #__PURE__ */ ${options.runtime(
+      `const ${wrapped} = /* #__PURE__ */ ${options.runtime(
         name,
         exportName,
         meta,
       )}`,
-      `export { $$wrap_${name} as ${exportName} }`,
+      `export { ${wrapped} as ${exportName} }`,
     )
   }
 
@@ -240,7 +250,7 @@ export function transformWrapExport(
           // export { remote as action } from './dep'
           // ⬇️
           // import { remote as $$import_remote } from './dep'
-          binding = `$$import_${entry.localName}`
+          binding = uniqueGeneratedName(`$$import_${entry.localName}`)
           appendedCode.push(
             // TODO: Preserve import attributes from the original re-export.
             `import { ${entry.localName} as ${binding} } from ${source.raw}`,

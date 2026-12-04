@@ -8,8 +8,8 @@
 [unmapped] --> (7:0) ";\n"
 [unmapped] --> (8:0) "const $$wrap_value = /* #__PURE__ */ registerServerReference(value, \"first\");\n"
 [unmapped] --> (9:0) "export { $$wrap_value as first };\n"
-[unmapped] --> (10:0) "const $$wrap_value = /* #__PURE__ */ registerServerReference(value, \"second\");\n"
-[unmapped] --> (11:0) "export { $$wrap_value as second };\n"
+[unmapped] --> (10:0) "const $$wrap_value_1 = /* #__PURE__ */ registerServerReference(value, \"second\");\n"
+[unmapped] --> (11:0) "export { $$wrap_value_1 as second };\n"
 ```
 
 ## module-export-effect
