@@ -109,7 +109,6 @@ export function buildScopeTree(ast: Program): ScopeTree {
         node.type === 'ForStatement' ||
         node.type === 'ForInStatement' ||
         node.type === 'ForOfStatement' ||
-        node.type === 'SwitchStatement' ||
         node.type === 'BlockStatement'
       ) {
         const scope = new Scope(current, false)
@@ -145,11 +144,16 @@ export function buildScopeTree(ast: Program): ScopeTree {
         rawReferences.push({ id: node, visitScope: current })
       }
     },
-    leave(node) {
+    leave(node, parent) {
       ancestors.pop()
       const scope = nodeScope.get(node)
       if (scope?.parent) {
         current = scope.parent
+      }
+      if (parent?.type === 'SwitchStatement' && parent.discriminant === node) {
+        // Case bindings share a scope, but the discriminant is evaluated outside it.
+        current = new Scope(current, false)
+        nodeScope.set(parent, current)
       }
     },
   })
