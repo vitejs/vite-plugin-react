@@ -4,5 +4,12 @@
     "A"
   ],
   "references": [],
-  "children": []
+  "children": [
+    {
+      "type": "StaticBlock",
+      "declarations": [],
+      "references": [],
+      "children": []
+    }
+  ]
 }

@@ -18,11 +18,11 @@ export class Scope {
 
   constructor(
     public readonly parent: Scope | undefined,
-    private readonly isFunction: boolean,
+    private readonly isVarScope: boolean,
   ) {}
 
-  getNearestFunctionScope(): Scope {
-    return this.isFunction ? this : this.parent!.getNearestFunctionScope()
+  getNearestVarScope(): Scope {
+    return this.isVarScope ? this : this.parent!.getNearestVarScope()
   }
 
   getAncestorScopes(): Set<Scope> {
@@ -110,9 +110,11 @@ export function buildScopeTree(ast: Program): ScopeTree {
         node.type === 'ForInStatement' ||
         node.type === 'ForOfStatement' ||
         node.type === 'SwitchStatement' ||
+        node.type === 'StaticBlock' ||
         node.type === 'BlockStatement'
       ) {
-        const scope = new Scope(current, false)
+        // A class static block also contains `var` declarations.
+        const scope = new Scope(current, node.type === 'StaticBlock')
         nodeScope.set(node, scope)
         current = scope
       } else if (node.type === 'CatchClause') {
@@ -126,7 +128,7 @@ export function buildScopeTree(ast: Program): ScopeTree {
         }
       } else if (node.type === 'VariableDeclaration') {
         const target =
-          node.kind === 'var' ? current.getNearestFunctionScope() : current
+          node.kind === 'var' ? current.getNearestVarScope() : current
         for (const decl of node.declarations) {
           for (const name of extractNames(decl.id)) {
             target.declarations.add(name)
