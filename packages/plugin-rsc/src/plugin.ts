@@ -1462,13 +1462,17 @@ function globalAsyncLocalStoragePlugin(): Plugin[] {
             !code.includes('__viteRscAsyncHooks')
           ) {
             // for build, we cannot use `import` as it confuses rollup commonjs plugin.
-            return (
+            const output = new MagicString(code)
+            output.prepend(
               (this.environment.mode === 'build' && !isRolldownVite
                 ? `const __viteRscAsyncHooks = require("node:async_hooks");`
                 : `import * as __viteRscAsyncHooks from "node:async_hooks";`) +
-              `globalThis.AsyncLocalStorage = __viteRscAsyncHooks.AsyncLocalStorage;` +
-              code
+                `globalThis.AsyncLocalStorage = __viteRscAsyncHooks.AsyncLocalStorage;`,
             )
+            return {
+              code: output.toString(),
+              map: output.generateMap({ hires: 'boundary' }),
+            }
           }
         },
       },
