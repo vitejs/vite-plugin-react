@@ -10,6 +10,27 @@ test('HMR related code should not be included when using rolldown', async () => 
   expect(output[0].code).not.toContain('import.meta.hot')
 })
 
+test('preserves custom classic JSX factories when using rolldown', async () => {
+  const entry = '/entry.jsx'
+  const bundle = await rolldown({
+    input: entry,
+    transform: { jsx: { pragma: 'h', pragmaFrag: 'Fragment' } },
+    plugins: [
+      virtualFilesPlugin({
+        [entry]: 'export const view = () => <><span /></>',
+      }),
+      pluginReact({ jsxRuntime: 'classic' }),
+    ],
+  })
+  try {
+    const { output } = await bundle.generate({ format: 'esm' })
+    expect(output[0].code).toContain('h(Fragment,')
+    expect(output[0].code).toContain('h("span",')
+  } finally {
+    await bundle.close()
+  }
+})
+
 async function bundleWithRolldown() {
   const ENTRY = '/entry.tsx'
   const files: Record<string, string> = {

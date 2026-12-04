@@ -167,9 +167,13 @@ function viteReact(opts: Options = {}): Plugin[] {
     options(options) {
       if (!runningInVite) {
         options.transform ??= {}
+        const jsx = options.transform.jsx
         options.transform.jsx = {
           runtime: opts.jsxRuntime,
           importSource: opts.jsxImportSource,
+          ...(opts.jsxRuntime === 'classic' && typeof jsx === 'object'
+            ? { pragma: jsx.pragma, pragmaFrag: jsx.pragmaFrag }
+            : {}),
         }
         return options
       }
