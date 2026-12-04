@@ -15,7 +15,10 @@ import {
 import { createFilter, type Plugin, type ServerOptions } from 'vite'
 import { reactRefreshWrapperPlugin } from 'vite/internal'
 import type { ReactCompilerOptions } from '#optionalTypes'
-import { defaultCodeFilter, reactCompilerPreset } from './reactCompilerPreset'
+import {
+  getCompilerCodeFilter,
+  reactCompilerPreset,
+} from './reactCompilerPreset'
 
 const _dirname = dirname(fileURLToPath(import.meta.url))
 const refreshRuntimePath = join(_dirname, 'refresh-runtime.js')
@@ -332,6 +335,7 @@ function createReactCompilerPlugin(
   isFastRefreshEnabled: () => boolean,
 ): Plugin {
   let jsxDevelopment = false
+  const codeFilter = getCompilerCodeFilter(reactCompilerOptions.compilationMode)
   let compiler: typeof import('oxc-transform-react') | undefined
   const runtime =
     reactCompilerOptions.target === '17' || reactCompilerOptions.target === '18'
@@ -395,11 +399,7 @@ function createReactCompilerPlugin(
               code.includes(jsxImportRuntime) ||
               code.includes(jsxImportDevRuntime))
 
-        const shouldCompile =
-          isClient &&
-          (reactCompilerOptions.compilationMode === 'annotation'
-            ? /['"]use memo['"]/.test(code)
-            : defaultCodeFilter.test(code))
+        const shouldCompile = isClient && (!codeFilter || codeFilter.test(code))
         // The config hook is not called when the plugin is used with Rolldown directly.
         const { transform } =
           compiler ?? (await loadCompiler((message) => this.error(message)))

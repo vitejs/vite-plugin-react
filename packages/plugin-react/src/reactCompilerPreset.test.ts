@@ -2,6 +2,12 @@ import { describe, expect, test } from 'vitest'
 import { defaultCodeFilter, reactCompilerPreset } from './reactCompilerPreset'
 
 describe('reactCompilerPreset', () => {
+  test('does not filter by source code in all mode', () => {
+    expect(
+      reactCompilerPreset({ compilationMode: 'all' }).rolldown.filter?.code,
+    ).toBeUndefined()
+  })
+
   test('preset can be sent to a worker thread', () => {
     const { preset } = reactCompilerPreset({ compilationMode: 'annotation' })
     expect(() => structuredClone(preset)).not.toThrow()
