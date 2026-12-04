@@ -83,6 +83,21 @@ export { x as "my thing" }
     )
   })
 
+  test.each([
+    {},
+    { ignoreExportAllDeclaration: true },
+    { ignoreExportAllDeclaration: true, keep: true },
+  ])(
+    'rejects quoted namespace names before handling bare stars: %o',
+    async (options) => {
+      const input = `export * as "my namespace" from "./dep"`
+      await expect(testTransform(input, options)).rejects.toMatchObject({
+        message: 'unsupported string literal export name',
+        pos: input.indexOf('"my namespace"'),
+      })
+    },
+  )
+
   test('filter with keep throws', async () => {
     await expect(
       testTransform(`export const action = () => {}`, {
