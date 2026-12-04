@@ -30,6 +30,18 @@ async function testTransformNames(input: string) {
 }
 
 describe(transformWrapExport, () => {
+  test('generates distinct bindings for each export alias', async () => {
+    const input = `
+      function Widget() {}
+      export { Widget as Primary, Widget as Secondary }
+      export { default as First } from './first'
+      export { default as Second } from './second'
+    `
+    const output = await testTransform(input)
+    expect(output).toBeTypeOf('string')
+    await parseAstAsync(output as string)
+  })
+
   test('basic', async () => {
     const input = `
 export const Arrow = () => {};
