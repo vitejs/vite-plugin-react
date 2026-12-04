@@ -735,6 +735,9 @@ importers:
       '@vitejs/plugin-react':
         specifier: latest
         version: link:../../../plugin-react
+      '@vitejs/plugin-react-swc':
+        specifier: ../../../plugin-react-swc/dist
+        version: link:../../../plugin-react-swc/dist
       '@vitejs/plugin-rsc':
         specifier: latest
         version: link:../..
