@@ -18,6 +18,7 @@ const subsets: Record<string, string[]> = {
     'cloudflare',
     'middleware-mode',
     'nested-outdir',
+    'build-watch',
   ],
   // what the browser does with the output: no-JS form submission, CSS application,
   // HMR client and error overlay, streaming and hydration, RSC running in the browser
