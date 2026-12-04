@@ -316,6 +316,18 @@ export { remote, ignored as forwarded } from './dep'
     `)
   })
 
+  test('keeps attributes on selected and skipped re-exports', async () => {
+    const source = `'./data.json' with { type: 'json' }`
+    const result = await testTransform(
+      `export { default as selected, default as skipped } from ${source};`,
+      { filter: (name) => name === 'selected' },
+    )
+    expect(result).toContain(
+      `import { default as $$import_default } from ${source};`,
+    )
+    expect(result).toContain(`export { default as skipped } from ${source};`)
+  })
+
   test('rejects selected uninitialized variables', async () => {
     const input = `export let selected, skipped`
     const ast = await parseAstAsync(input)
