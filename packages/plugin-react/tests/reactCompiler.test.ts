@@ -68,6 +68,12 @@ describe('compiler option', () => {
     expect(codeFiltered.code).toContain('react/jsx-runtime')
   })
 
+  test('compiles anonymous components in all mode', async () => {
+    const code = `export default ({ name }) => <div>{name}</div>`
+    const output = await bundle({ compiler: { compilationMode: 'all' } }, code)
+    expect(output.code).toMatch(/\bc\(\d+\)/)
+  })
+
   test('delegates Fast Refresh to the compiler', async () => {
     expect(await getViteReactConfig({ compiler: true }, 'serve')).toMatchObject(
       {
