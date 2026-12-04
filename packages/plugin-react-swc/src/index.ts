@@ -232,6 +232,7 @@ const react = (_options?: Options): Plugin[] => {
             runtime: 'automatic',
             importSource: options.jsxImportSource,
           },
+          this.environment?.config.resolve.conditions,
         )
         if (!result) return
         if (!refresh || !result.jsx) return result.output
@@ -269,6 +270,7 @@ const react = (_options?: Options): Plugin[] => {
                 runtime: 'automatic',
                 importSource: options.jsxImportSource,
               },
+              this.environment?.config.resolve.conditions,
             )
             return result?.output
           },
@@ -318,6 +320,7 @@ const transformWithOptions = async (
   options: Options,
   viteCacheRoot: string | undefined,
   reactConfig: ReactConfig,
+  conditions: string[] | undefined,
 ) => {
   const decorators = options?.tsDecorators ?? false
   const parser: ParserConfig | undefined = options.parserConfig
@@ -350,7 +353,9 @@ const transformWithOptions = async (
         transform: {
           useDefineForClassFields: true,
           react: reactConfig,
-          reactCompiler: options.compiler,
+          reactCompiler: conditions?.includes('react-server')
+            ? false
+            : options.compiler,
         },
       },
     }
