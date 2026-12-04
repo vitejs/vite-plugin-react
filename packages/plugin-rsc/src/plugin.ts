@@ -2279,7 +2279,7 @@ function serializeValueWithRuntime(value: any) {
   )
 
   for (const [placeholder, runtime] of replacements) {
-    result = result.replace(`"${placeholder}"`, runtime)
+    result = result.replace(`"${placeholder}"`, () => runtime)
   }
 
   return result
