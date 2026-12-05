@@ -479,11 +479,37 @@ export default function vitePluginRsc(
       .normalize(rscOutDir)
       .startsWith(path.normalize(ssrOutDir) + path.sep)
 
+    // With `build.watch`, `builder.build` resolves with a watcher before the
+    // output is written, so wait for its first build to finish.
+    const build = async (environment: vite.BuildEnvironment) => {
+      const output = await builder.build(environment)
+      if ('on' in output) {
+        await new Promise<void>((resolve, reject) => {
+          const onEvent = (event: Rollup.RollupWatcherEvent) => {
+            if (event.code === 'END' || event.code === 'ERROR') {
+              output.off('event', onEvent)
+              if (event.code === 'ERROR') {
+                output.close().then(() => reject(event.error), reject)
+              } else {
+                resolve()
+              }
+            }
+          }
+          output.on('event', onEvent)
+        })
+      }
+    }
+
     // rsc -> ssr -> rsc -> client -> ssr
     ensureEnvironmentImportsEntryFallback(builder.config)
     manager.isScanBuild = true
+    // scan builds only collect references, so don't write or watch them
+    const rscWatch = builder.environments.rsc!.config.build.watch
+    const ssrWatch = builder.environments.ssr!.config.build.watch
     builder.environments.rsc!.config.build.write = false
     builder.environments.ssr!.config.build.write = false
+    builder.environments.rsc!.config.build.watch = null
+    builder.environments.ssr!.config.build.watch = null
     logStep('[1/5] analyze client references...')
     await builder.build(builder.environments.rsc!)
     logStep('[2/5] analyze server references...')
@@ -491,8 +517,10 @@ export default function vitePluginRsc(
     manager.isScanBuild = false
     builder.environments.rsc!.config.build.write = true
     builder.environments.ssr!.config.build.write = true
+    builder.environments.rsc!.config.build.watch = rscWatch
+    builder.environments.ssr!.config.build.watch = ssrWatch
     logStep('[3/5] build rsc environment...')
-    await builder.build(builder.environments.rsc!)
+    await build(builder.environments.rsc!)
 
     let stagingDir: string | undefined
     try {
@@ -510,9 +538,9 @@ export default function vitePluginRsc(
 
       manager.stabilize()
       logStep('[4/5] build client environment...')
-      await builder.build(builder.environments.client!)
+      await build(builder.environments.client!)
       logStep('[5/5] build ssr environment...')
-      await builder.build(builder.environments.ssr!)
+      await build(builder.environments.ssr!)
 
       if (stagingDir) {
         fs.rmSync(rscOutDir, { recursive: true, force: true })
