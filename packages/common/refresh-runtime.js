@@ -615,10 +615,17 @@ export function registerExportsForReactRefresh(filename, moduleExports) {
 
 function debounce(fn, delay) {
   let handle
-  return () => {
+  const debounced = () => {
     clearTimeout(handle)
     handle = setTimeout(fn, delay)
   }
+  debounced.flush = () => {
+    if (handle === undefined) return
+    clearTimeout(handle)
+    handle = undefined
+    return fn()
+  }
+  return debounced
 }
 
 const hooks = []
@@ -629,6 +636,18 @@ const enqueueUpdate = debounce(async () => {
   if (hooks.length) await Promise.all(hooks.map((cb) => cb()))
   performReactRefresh()
 }, 16)
+
+// Vite emits vite:afterUpdate once every module in the update has run its
+// accept callback, so the pending refresh can run without the 16 ms timer.
+export function flushPendingRefresh() {
+  return enqueueUpdate.flush()
+}
+
+if (import.meta.hot) {
+  import.meta.hot.on('vite:afterUpdate', () => {
+    flushPendingRefresh()
+  })
+}
 
 export function validateRefreshBoundaryAndEnqueueUpdate(
   id,
