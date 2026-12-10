@@ -333,6 +333,8 @@ function createReactCompilerPlugin(
 ): Plugin {
   let jsxDevelopment = false
   let compiler: typeof import('oxc-transform-react') | undefined
+  let oxcFilter: ReturnType<typeof createFilter> | undefined
+  let oxcExcludeFilter: ReturnType<typeof createFilter> | undefined
   const runtime =
     reactCompilerOptions.target === '17' || reactCompilerOptions.target === '18'
       ? 'react-compiler-runtime'
@@ -374,6 +376,13 @@ function createReactCompilerPlugin(
     },
     configResolved(config) {
       jsxDevelopment = !config.isProduction
+      if (config.oxc !== false) {
+        oxcFilter = createFilter(
+          config.oxc.include || /\.(m?ts|[jt]sx)$/,
+          config.oxc.exclude || /\.js$/,
+        )
+        oxcExcludeFilter = createFilter(undefined, config.oxc.exclude)
+      }
     },
     transform: {
       filter: {
@@ -400,6 +409,21 @@ function createReactCompilerPlugin(
           (reactCompilerOptions.compilationMode === 'annotation'
             ? /['"]use memo['"]/.test(code)
             : defaultCodeFilter.test(code))
+        if (
+          !refreshEnabled &&
+          !shouldCompile &&
+          !isJSX &&
+          this.environment &&
+          this.environment.config.oxc !== false &&
+          oxcFilter &&
+          oxcExcludeFilter &&
+          (/\.[cm]?js$/.test(filepath) ||
+            (/\.m?ts$/.test(filepath) &&
+              oxcFilter(filepath) &&
+              oxcExcludeFilter(id)))
+        ) {
+          return null
+        }
         // The config hook is not called when the plugin is used with Rolldown directly.
         const { transform } =
           compiler ?? (await loadCompiler((message) => this.error(message)))
