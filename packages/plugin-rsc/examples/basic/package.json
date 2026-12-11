@@ -32,8 +32,8 @@
     "@vitejs/test-dep-transitive-use-sync-external-store": "file:./test-dep/transitive-use-sync-external-store",
     "rsc-html-stream": "^0.0.8",
     "tailwindcss": "^4.3.5",
-    "vite": "^8.4.0",
-    "wrangler": "^4.169.1"
+    "vite": "^8.4.2",
+    "wrangler": "^4.173.1"
   },
   "stackblitz": {
     "installDependencies": false,
