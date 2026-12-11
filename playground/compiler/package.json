@@ -12,7 +12,7 @@
     "react-dom": "^19.3.1"
   },
   "devDependencies": {
-    "@babel/core": "^8.1.4",
+    "@babel/core": "^8.1.7",
     "@rolldown/plugin-babel": "^0.3.2",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",

@@ -29,17 +29,17 @@
     "test": "playwright test"
   },
   "dependencies": {
-    "@rolldown/pluginutils": "^1.1.1",
-    "@swc/core": "^1.16.22"
+    "@rolldown/pluginutils": "^1.1.2",
+    "@swc/core": "^1.16.30"
   },
   "devDependencies": {
-    "@playwright/test": "^1.65.1",
+    "@playwright/test": "^1.66.0",
     "@types/fs-extra": "^11.0.4",
-    "@types/node": "^24.19.4",
+    "@types/node": "^24.19.5",
     "@vitejs/react-common": "workspace:*",
     "fs-extra": "^11.4.1",
     "prettier": "^3.0.3",
-    "tsdown": "^0.23.7",
+    "tsdown": "^0.23.10",
     "typescript": "^7.0.2"
   },
   "peerDependencies": {
