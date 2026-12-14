@@ -5,7 +5,6 @@ export default defineConfig({
     name: 'vite-rsc-starter-extra',
     entrypoint: './src/framework/entry.rsc.tsx',
     workersDev: true,
-    compatibilityDate: '2025-10-01',
-    compatibilityFlags: ['nodejs_compat'],
+    compatibilityDate: '2026-11-01',
   },
 })
