@@ -3,7 +3,7 @@
   "private": true,
   "type": "module",
   "devDependencies": {
-    "@cloudflare/vite-plugin": "^1.70.2",
+    "@cloudflare/vite-plugin": "^2.0.3",
     "@rolldown/plugin-babel": "^0.3.2",
     "@rolldown/plugin-transform-imports": "^0.1.3",
     "@vitejs/plugin-react": "latest",
