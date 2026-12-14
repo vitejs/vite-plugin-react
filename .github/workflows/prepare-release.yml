@@ -55,7 +55,7 @@ jobs:
         uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
 
       - name: Set node version
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
           package-manager-cache: false
@@ -84,7 +84,7 @@ jobs:
           permission-pull-requests: write
 
       - name: Open release PR
-        uses: vitejs/release-scripts/action/release-pr@083fcf277cb3edc873f60d820738be35323d14e7 # v1.10.0
+        uses: vitejs/release-scripts/action/release-pr@038f908a3d9387b8d693e5691b700b89a898c4a1 # v1.11.0
         with:
           app-slug: ${{ steps.generate-token.outputs.app-slug }}
           token: ${{ steps.generate-token.outputs.token }}

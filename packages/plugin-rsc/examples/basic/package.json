@@ -29,7 +29,7 @@
     "@vitejs/test-dep-transitive-use-sync-external-store": "file:./test-dep/transitive-use-sync-external-store",
     "rsc-html-stream": "^0.0.8",
     "tailwindcss": "^4.3.5",
-    "vite": "^8.4.0"
+    "vite": "^8.4.2"
   },
   "stackblitz": {
     "installDependencies": false,
