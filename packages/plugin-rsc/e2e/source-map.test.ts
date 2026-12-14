@@ -242,7 +242,7 @@ test.describe('source map build', () => {
         )
       })
     const clientSource = sources.find(([source]) =>
-      source.endsWith('/server-reference-from-client/client.tsx'),
+      source?.endsWith('/server-reference-from-client/client.tsx'),
     )?.[1]
     expect(clientSource).toContain('clientImportedAction')
     const serverCode = files.flatMap((file) => {
