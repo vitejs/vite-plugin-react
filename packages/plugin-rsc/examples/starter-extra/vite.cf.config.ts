@@ -19,7 +19,7 @@ export default defineConfig({
     ssr: {
       build: {
         // build `ssr` inside `rsc` directory so that
-        // wrangler can deploy self-contained `dist/rsc`
+        // the `rsc` Worker output is self-contained
         outDir: './dist/rsc/ssr',
         rollupOptions: {
           input: {

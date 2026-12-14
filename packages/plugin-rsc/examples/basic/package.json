@@ -6,10 +6,7 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
-    "preview": "vite preview",
-    "cf-build": "CF_BUILD=1 pnpm build",
-    "cf-preview": "wrangler dev",
-    "cf-release": "wrangler deploy"
+    "preview": "vite preview"
   },
   "dependencies": {
     "react": "^19.3.1",
@@ -32,8 +29,7 @@
     "@vitejs/test-dep-transitive-use-sync-external-store": "file:./test-dep/transitive-use-sync-external-store",
     "rsc-html-stream": "^0.0.8",
     "tailwindcss": "^4.3.5",
-    "vite": "^8.4.0",
-    "wrangler": "^4.169.1"
+    "vite": "^8.4.0"
   },
   "stackblitz": {
     "installDependencies": false,

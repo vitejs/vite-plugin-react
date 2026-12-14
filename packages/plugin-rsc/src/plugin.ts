@@ -1897,9 +1897,19 @@ function customOptimizerMetadataPlugin({
 }): Plugin[] {
   const MEATADATA_FILE = '_metadata-rsc.json'
 
-  type EsbuildPlugin = NonNullable<
-    NonNullable<ResolvedConfig['optimizeDeps']['esbuildOptions']>['plugins']
-  >[number]
+  // Only used on Vite 7, which depends on esbuild. Typed locally so that
+  // plugin-rsc doesn't need esbuild, an optional peer of Vite 8, for types.
+  type EsbuildPlugin = {
+    name: string
+    setup(build: {
+      initialOptions: { outdir?: string }
+      onEnd(
+        callback: (result: {
+          metafile?: { inputs: Record<string, unknown> }
+        }) => void,
+      ): void
+    }): void
+  }
 
   function optimizerPluginEsbuild(): EsbuildPlugin {
     return {
