@@ -8,6 +8,8 @@ import depFn from './function.cjs'
 import cjsGlobals from './globals.cjs'
 import testNodeBuiltins from './node-builtins.cjs'
 import depPrimitive from './primitive.cjs'
+import { result as requireEsmCycle } from './require-esm-cycle.mjs'
+import requireEsm from './require-esm.cjs'
 
 export {
   depDefault,
@@ -20,4 +22,6 @@ export {
   cjsGlobals,
   testNodeBuiltins,
   testExternalFalsyPrimitive,
+  requireEsm,
+  requireEsmCycle,
 }
