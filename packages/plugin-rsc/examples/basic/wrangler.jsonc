@@ -6,6 +6,5 @@
     "directory": "dist/client",
   },
   "workers_dev": true,
-  "compatibility_date": "2025-10-01",
-  "compatibility_flags": ["nodejs_compat"],
+  "compatibility_date": "2026-11-01",
 }
