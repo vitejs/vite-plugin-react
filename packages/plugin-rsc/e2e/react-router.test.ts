@@ -30,10 +30,12 @@ test.describe('build-cloudflare', () => {
     buildCommand: 'pnpm cf-build',
     command: 'pnpm cf-preview',
   })
-  defineTest(f)
+  defineTest(f, {
+    rscOutDir: '.cloudflare/output/v1/workers/vite-rsc-react-router-rsc/bundle',
+  })
 })
 
-function defineTest(f: Fixture) {
+function defineTest(f: Fixture, { rscOutDir = 'dist/rsc' } = {}) {
   test('client', async ({ page }) => {
     await page.goto(f.url('./about'))
     await waitForHydration(page)
@@ -71,7 +73,7 @@ function defineTest(f: Fixture) {
         )
       const manifest = JSON.parse(
         readFileSync(
-          f.root + '/dist/rsc/__vite_rsc_assets_manifest.js',
+          `${f.root}/${rscOutDir}/__vite_rsc_assets_manifest.js`,
           'utf-8',
         ).slice('export default '.length),
       )
