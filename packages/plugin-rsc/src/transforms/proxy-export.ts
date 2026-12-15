@@ -116,11 +116,16 @@ export function transformProxyExport(
   function createExport(node: Node, names: string[]) {
     exportNames.push(...names)
     const newCode = names
-      .map(
-        (name) =>
-          (name === 'default' ? `export default` : `export const ${name} =`) +
-          ` /* #__PURE__ */ ${options.runtime(name)};\n`,
-      )
+      .map((name) => {
+        const value = `/* #__PURE__ */ ${options.runtime(name)}`
+        if (name === 'default') return `export default ${value};\n`
+        // `export { _delete as delete }` is valid, `export const delete` is not
+        if (RESERVED_WORDS.has(name)) {
+          const local = `$$proxy_${name}`
+          return `const ${local} = ${value};\nexport { ${local} as ${name} };\n`
+        }
+        return `export const ${name} = ${value};\n`
+      })
       .join('')
     output.update(node.start, node.end, newCode)
   }
@@ -234,3 +239,14 @@ export function transformProxyExport(
 
   return { exportNames, output }
 }
+
+// Names allowed as an export name but not as a binding in module code.
+const RESERVED_WORDS = new Set(
+  (
+    'await break case catch class const continue debugger default delete do ' +
+    'else enum export extends false finally for function if implements import ' +
+    'in instanceof interface let new null package private protected public ' +
+    'return static super switch this throw true try typeof var void while ' +
+    'with yield arguments eval'
+  ).split(' '),
+)
