@@ -4,19 +4,13 @@ import type {
   RolldownBabelPreset,
 } from '#optionalTypes'
 
-export const defaultCodeFilter = /forwardRef|memo|\b(?:[A-Z]|use[A-Z0-9])/
+export const defaultCodeFilter: RegExp =
+  /forwardRef|memo|\b(?:[A-Z]|use[A-Z0-9])/
 
 export const reactCompilerPreset = (
   options: ReactCompilerBabelPluginOptions = {},
 ): RolldownBabelPreset => ({
-  preset: () => ({
-    plugins: [
-      [
-        fileURLToPath(import.meta.resolve('babel-plugin-react-compiler')),
-        options,
-      ],
-    ],
-  }),
+  preset: [fileURLToPath(import.meta.resolve('#babelPreset')), options],
   rolldown: {
     filter: {
       // should be lax than https://github.com/facebook/react/blob/9c0323e2cf9be543d6eaa44419598af56922603f/compiler/packages/babel-plugin-react-compiler/src/Entrypoint/Program.ts#L842-L863

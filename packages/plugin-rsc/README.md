@@ -425,10 +425,12 @@ export default defineConfig({
       // this is enabled by default. See the "server-only and client-only import" section below for details.
       validateImports: true,
 
-      // by default, the plugin uses a build-time generated encryption key for
-      // "use server" closure argument binding.
-      // This can be overwritten by configuring `defineEncryptionKey` option,
-      // for example, to obtain a key through environment variable during runtime.
+      // by default, the plugin generates a random encryption key for "use server" closure
+      // arguments at build time and writes it into the build output.
+      // `defineEncryptionKey` is a JavaScript expression evaluated at runtime instead,
+      // so the key can be loaded as a runtime secret, rotated without rebuilding,
+      // and shared by server instances built separately from the same source.
+      // It isn't meant to keep encrypted closures valid across different app versions.
       // cf. https://nextjs.org/docs/app/guides/data-security#overwriting-encryption-keys-advanced
       defineEncryptionKey: 'process.env.MY_ENCRYPTION_KEY',
 
@@ -436,6 +438,11 @@ export default defineConfig({
       // through `fetch` based RPC, which allows, for example, rsc environment inside
       // cloudflare workers to communicate with node ssr environment on main Vite process.
       loadModuleDevProxy: true,
+
+      // by default, only the rsc build gets the full assets manifest and other server builds
+      // re-export it, relying on an import between the two builds in the same way `loadModule` does.
+      // set `false` when ssr and rsc outputs are deployed separately (e.g. two Workers).
+      shareAssetsManifest: false,
 
       // by default, `loadCss()` helper is injected based on certain heuristics.
       // if it breaks, it can be opt-out or selectively applied based on files.
@@ -463,6 +470,7 @@ This module provides Vite-integrated RSC runtime APIs based on
 - `decodeAction/decodeReply/decodeFormState/loadServerAction`
 - `registerClientReference/registerServerReference`
 - `createTemporaryReferenceSet`
+- `setResourceOptionsCallback` (see [below](#vite-specific-extension-setresourceoptionscallback-experimental))
 
 ### `@vitejs/plugin-rsc/rsc/static`
 
@@ -516,6 +524,32 @@ function renderToReadableStream<T>(
 ): ReadableStream<Uint8Array>
 ```
 
+#### Vite-specific extension: `decodeReply`, `decodeAction`, and `decodeFormState` (experimental)
+
+> [!NOTE]
+> This is a Vite-specific extension to the standard React RSC API. The official `react-server-dom` does not provide this callback mechanism.
+
+`decodeReply`, `decodeAction`, and `decodeFormState` (and `decodeReplyFromBusboy` in `@vitejs/plugin-rsc/rsc/server.node`) are extended with an optional last parameter with `onServerReference` callback.
+This is invoked whenever React resolves a server reference while decoding: the action itself in `decodeAction`, and any server function passed as an argument or bound to an action.
+`id` and `name` match the `${id}#${name}` id that `loadServerAction` receives.
+Throwing from the callback rejects the reference before its module is loaded, which allows a framework to limit decoding to the server functions it exposes for the request.
+`loadServerAction` doesn't invoke the callback, so a framework should check the action id it passes there separately.
+
+```ts
+function decodeReply(
+  body: string | FormData,
+  // standard options (e.g. temporaryReferences)
+  options?: object,
+  // vite-specific options
+  extraOptions?: {
+    onServerReference?: (metadata: { id: string; name: string }) => void
+  },
+): Promise<unknown[]>
+
+// `decodeAction(body, extraOptions?)` and
+// `decodeFormState(actionResult, body, extraOptions?)` accept the same `extraOptions`.
+```
+
 ### `@vitejs/plugin-rsc/ssr`
 
 This module provides Vite-integrated RSC runtime APIs based on
@@ -524,6 +558,70 @@ This module provides Vite-integrated RSC runtime APIs based on
 - `createFromReadableStream`: Deserializes an RSC stream into a React VDOM
 - `encodeReply`: Serializes server function arguments
 - `createTemporaryReferenceSet`: Creates a temporary reference set shared by deserialization and reply serialization
+- `setResourceOptionsCallback` (see [below](#vite-specific-extension-setresourceoptionscallback-experimental))
+
+#### Vite-specific extension: `setResourceOptionsCallback` (experimental)
+
+> [!NOTE]
+> This is a Vite-specific API. The official `react-server-dom` does not provide it.
+
+`setResourceOptionsCallback` registers a function that returns options for the `<link>` elements the plugin adds for CSS and JS. The only supported option is `nonce`, for a nonce-based CSP. The plugin calls the function while React renders, so it can read the framework's request-scoped state, for example a nonce from the framework's own `AsyncLocalStorage`.
+
+```ts
+function setResourceOptionsCallback(
+  fn: (() => { nonce?: string } | undefined) | undefined,
+): void
+```
+
+`@vitejs/plugin-rsc/rsc/server` and `@vitejs/plugin-rsc/ssr` both export it with the same signature. The `rsc` and `ssr` environments are separate module graphs, so register it in each:
+
+| Environment | Exported from                   | Links it covers                                                                                                                       |
+| ----------- | ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| `rsc`       | `@vitejs/plugin-rsc/rsc/server` | `<link rel="stylesheet">` for server components' CSS, including [`import.meta.viteRsc.loadCss()`](#importmetaviterscloadcss)          |
+| `ssr`       | `@vitejs/plugin-rsc/ssr`        | client references' `<link rel="modulepreload">` from `ReactDOM.preloadModule`                                                         |
+| `ssr`       | `@vitejs/plugin-rsc/ssr`        | client references' `<link rel="stylesheet">` from `ReactDOM.preinit`. React 19.3 drops `nonce` for stylesheets, so these get no nonce |
+
+```ts
+// entry.rsc.tsx
+import { AsyncLocalStorage } from 'node:async_hooks'
+import {
+  renderToReadableStream,
+  setResourceOptionsCallback,
+} from '@vitejs/plugin-rsc/rsc/server'
+
+const nonceStorage = new AsyncLocalStorage<string | undefined>()
+setResourceOptionsCallback(() => ({ nonce: nonceStorage.getStore() }))
+
+const rscStream = nonceStorage.run(nonce, () =>
+  renderToReadableStream(payload),
+)
+
+// entry.ssr.tsx
+import { AsyncLocalStorage } from 'node:async_hooks'
+import { setResourceOptionsCallback } from '@vitejs/plugin-rsc/ssr'
+import { renderToReadableStream } from 'react-dom/server.edge'
+
+const nonceStorage = new AsyncLocalStorage<string | undefined>()
+setResourceOptionsCallback(() => ({ nonce: nonceStorage.getStore() }))
+
+const htmlStream = await nonceStorage.run(nonce, () =>
+  renderToReadableStream(<SsrRoot />, { nonce }),
+)
+```
+
+In `ssr`, these links reach the HTML only if the RSC stream is decoded inside the SSR render (see [Decoding the RSC stream inside the SSR render](#decoding-the-rsc-stream-inside-the-ssr-render)).
+
+The framework is responsible for the following:
+
+- On client navigation, links are added to the current document, so they need that document's nonce rather than one generated for the navigation request. This applies in two places:
+  - The `rsc` callback: React inserts server components' CSS links from the RSC payload. [`examples/basic`](./examples/basic) doesn't carry the document's nonce into navigation requests and returns no nonce for them.
+  - `<meta property="csp-nonce">`: the links Vite's preload helper adds in the browser when a client chunk loads take their nonce from this meta, not from this callback (see [Vite's CSP docs](https://vite.dev/guide/features.html#content-security-policy-csp)). Don't render it with a new nonce in the payload of a navigation request. For example, render it only in the SSR HTML, and render it again in the browser root with the nonce read from the document's meta, so hydration doesn't remove it, as [`examples/basic`](./examples/basic) does.
+- A render whose output is cached across requests should not get a request's nonce, so run it outside the request's scope or return no nonce for it.
+- The bootstrap script and the inline RSC payload aren't covered by this callback. Pass `nonce` to React's SSR `renderToReadableStream` and to the payload injection, such as `injectRSCPayload` from `rsc-html-stream`.
+
+Not covered yet:
+
+- With a strict `style-src`, client components' CSS is blocked. React 19.3's `ReactDOM.preinit` drops `nonce` for stylesheets, although [its docs](https://react.dev/reference/react-dom/preinit) list the option.
 
 ### Node.js stream APIs variants
 
@@ -605,6 +703,20 @@ export function Page() {
 }
 ```
 
+### Decoding the RSC stream inside the SSR render
+
+During SSR, the plugin emits client references' `<link rel="modulepreload">` and stylesheets through `ReactDOM.preloadModule` and `ReactDOM.preinit` while the RSC stream is decoded. React attaches those hints to the SSR render only when decoding runs inside it. If `createFromReadableStream` is awaited before `renderToReadableStream`, React drops them, along with any nonce from [`setResourceOptionsCallback`](#vite-specific-extension-setresourceoptionscallback-experimental). Start decoding lazily from the root component instead:
+
+```tsx
+let payload: Promise<RscPayload> | undefined
+function SsrRoot() {
+  payload ??= createFromReadableStream<RscPayload>(rscStream)
+  return React.use(payload).root
+}
+
+const htmlStream = await renderToReadableStream(<SsrRoot />, options)
+```
+
 ### Using different React versions
 
 By default, `@vitejs/plugin-rsc` includes a [vendored version](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-rsc/package.json#L64) of `react-server-dom-webpack`. When `react-server-dom-webpack` is installed in your project's dependencies, the plugin will automatically use it instead, allowing you to use any React version you need.
@@ -632,6 +744,14 @@ By default, `@vitejs/plugin-rsc` includes a [vendored version](https://github.co
   }
 }
 ```
+
+### React libraries
+
+React libraries need special handling on the server so that their `"use client"` modules work. The plugin keeps them out of server externals (`noExternal`) and out of dependency pre-bundling (`optimizeDeps.exclude`) in the `rsc` and `ssr` environments.
+
+The plugin finds these libraries by crawling your project's `package.json`. A package counts as a React library when it lists `react` in `peerDependencies`. The crawl only looks inside React libraries, so a package that imports React libraries should list `react` in `peerDependencies` too.
+
+The plugin also accepts `react` in `dependencies`, as a fallback for packages that list it there instead of in `peerDependencies`.
 
 ### Using `@vitejs/plugin-rsc` as a framework package's `dependencies`
 
@@ -744,6 +864,54 @@ export function ServerComponent() {
 Note that while there are official npm packages [`server-only`](https://www.npmjs.com/package/server-only) and [`client-only`](https://www.npmjs.com/package/client-only) created by React team, they don't need to be installed. The plugin internally overrides these imports and surfaces their runtime errors as build-time errors.
 
 This build-time validation is enabled by default and can be disabled by setting `validateImports: false` in the plugin options.
+
+#### Barrel packages
+
+A server component that imports one component from a package's barrel entry can fail with `'client-only' cannot be imported in server build`, even though the component it uses is fine on the server:
+
+```tsx
+import { Button } from 'some-ui-library' // ❌ fails because of `Calendar`, which imports 'client-only'
+```
+
+```js
+// node_modules/some-ui-library/index.js
+export { Button } from './button.js'
+export { Calendar } from './calendar.js'
+```
+
+The validation runs on the module graph before tree-shaking, so the unused `calendar.js` and its `client-only` import are still part of the graph, even when the package has `"sideEffects": false`. Dev fails in the same way, because Vite evaluates the barrel and every module it re-exports. Disabling `validateImports` doesn't fix dev reliably either, because other client-only code in an unused module, such as a top-level `createContext` call, can still crash the server.
+
+To fix this, import from the package's subpath entry instead, for example `import { Button } from 'some-ui-library/button'`. To do this without changing each import, rewrite barrel imports with [`@rolldown/plugin-transform-imports`](https://github.com/rolldown/plugins/tree/main/packages/transform-imports), which applies in both dev and build and requires Vite 8:
+
+```js
+import transformImports from '@rolldown/plugin-transform-imports'
+
+export default defineConfig({
+  plugins: [
+    transformImports({
+      'some-ui-library': {
+        transform: [
+          // `Button` -> `some-ui-library/button`
+          ['[A-Z].*', 'some-ui-library/{{kebabCase member}}'],
+          // other exports, such as hooks, stay on the barrel entry
+          ['*', 'some-ui-library'],
+        ],
+        skipDefaultConversion: true,
+      },
+    }),
+    rsc(),
+    react(),
+  ],
+})
+```
+
+When configuring the plugin:
+
+- Check that the member-to-subpath mapping matches the package's `exports`. A member that matches no pattern is rewritten to the member name itself, so keep the `'*'` fallback.
+- Set `skipDefaultConversion: true` when the subpath entries use named exports. Otherwise the plugin rewrites `import { Button }` to a default import.
+- The plugin only rewrites code that Vite transforms, which excludes pre-bundled dependencies. Packages with a `react` peer dependency are not pre-bundled in server environments, so imports of a typical UI library are covered, but a pre-bundled dependency that imports the barrel itself isn't rewritten.
+
+If the subpath entry itself still reaches client-only code, rewriting imports doesn't help. Move that usage into a `"use client"` component instead.
 
 ## Credits
 

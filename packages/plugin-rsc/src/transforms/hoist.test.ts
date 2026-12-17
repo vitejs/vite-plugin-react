@@ -174,6 +174,35 @@ async function cached(value, { offset }, ...rest) {
     ])
   })
 
+  it('exposes closure captures to the runtime', async () => {
+    const input = `
+function Page({ tenant }, label) {
+  async function capturing(query) {
+    "use cache";
+    return [tenant.id, tenant.region, label, query];
+  }
+  async function standalone() {
+    "use cache";
+    return 1;
+  }
+}
+`
+    const ast = await parseAstAsync(input)
+    const bindVars: Record<string, string[]> = {}
+    transformHoistInlineDirective(input, ast, {
+      directive: 'use cache',
+      runtime: (value, name, meta) => {
+        bindVars[name] = meta.bindVars
+        return value
+      },
+    })
+
+    expect(bindVars).toEqual({
+      $$hoist_0_capturing: ['tenant', 'label'],
+      $$hoist_1_standalone: [],
+    })
+  })
+
   it('ignores strings outside a function directive prologue', async () => {
     const input = `
 async function initialized() {
@@ -322,6 +351,59 @@ export async function test() {
     ],
   ])('rejects unsupported method form in %s', async (input, message) => {
     await expect(testTransform(input)).rejects.toThrow(message)
+  })
+
+  it('passes the hoisted name to encode and decode', async () => {
+    const input = `
+function Page({ label, role }) {
+  async function preview() { "use server"; return label; }
+  const actions = { read: async () => { "use server"; return role; } };
+}
+`
+    const ast = await parseAstAsync(input)
+    const encoded: string[][] = []
+    const decoded: string[][] = []
+    const { output, names } = transformHoistInlineDirective(input, ast, {
+      directive: 'use server',
+      runtime: (value, name) =>
+        `$$register(${value}, "<id>", ${JSON.stringify(name)})`,
+      encode: (value, name) => {
+        encoded.push([value, name])
+        return `__enc(${value}, ${JSON.stringify(name)})`
+      },
+      decode: (value, name) => {
+        decoded.push([value, name])
+        return `__dec(${value}, ${JSON.stringify(name)})`
+      },
+    })
+    expect(names).toEqual([
+      '$$hoist_0_preview',
+      '$$hoist_1_anonymous_server_function',
+    ])
+    expect(encoded).toEqual([
+      ['[label]', '$$hoist_0_preview'],
+      ['[role]', '$$hoist_1_anonymous_server_function'],
+    ])
+    expect(decoded).toEqual([
+      ['$$hoist_encoded', '$$hoist_0_preview'],
+      ['$$hoist_encoded', '$$hoist_1_anonymous_server_function'],
+    ])
+    expect(output.toString()).toMatchInlineSnapshot(`
+      "
+      function Page({ label, role }) {
+        const preview = /* #__PURE__ */ $$register($$hoist_0_preview, "<id>", "$$hoist_0_preview").bind(null, __enc([label], "$$hoist_0_preview"));
+        const actions = { read: /* #__PURE__ */ $$register($$hoist_1_anonymous_server_function, "<id>", "$$hoist_1_anonymous_server_function").bind(null, __enc([role], "$$hoist_1_anonymous_server_function")) };
+      }
+
+      ;export async function $$hoist_0_preview($$hoist_encoded) { const [label] = __dec($$hoist_encoded, "$$hoist_0_preview");
+      "use server"; return label; };
+      /* #__PURE__ */ Object.defineProperty($$hoist_0_preview, "name", { value: "preview" });
+
+      ;export async function $$hoist_1_anonymous_server_function($$hoist_encoded) { const [role] = __dec($$hoist_encoded, "$$hoist_1_anonymous_server_function");
+      "use server"; return role; };
+      /* #__PURE__ */ Object.defineProperty($$hoist_1_anonymous_server_function, "name", { value: "anonymous_server_function" });
+      "
+    `)
   })
 
   it('reports unsupported methods before async policy', async () => {

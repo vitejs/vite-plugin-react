@@ -3,6 +3,7 @@ import tailwindcss from '@tailwindcss/vite'
 import react from '@vitejs/plugin-react'
 import rsc from '@vitejs/plugin-rsc'
 import { defineConfig } from 'vite'
+import { rscWorker } from '../cloudflare.config.ts'
 
 export default defineConfig({
   clearScreen: false,
@@ -18,15 +19,17 @@ export default defineConfig({
         client: './react-router-vite/entry.browser.tsx',
       },
       serverHandler: false,
+      // ssr and rsc are deployed as separate Workers joined by a service binding,
+      // so each needs its own copy of the assets manifest.
+      shareAssetsManifest: false,
     }),
     cloudflare({
-      configPath: './cf/wrangler.ssr.jsonc',
       viteEnvironment: {
         name: 'ssr',
       },
       auxiliaryWorkers: [
         {
-          configPath: './cf/wrangler.rsc.jsonc',
+          config: rscWorker,
           viteEnvironment: {
             name: 'rsc',
           },

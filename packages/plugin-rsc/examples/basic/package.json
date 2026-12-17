@@ -6,19 +6,16 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
-    "preview": "vite preview",
-    "cf-build": "CF_BUILD=1 pnpm build",
-    "cf-preview": "wrangler dev",
-    "cf-release": "wrangler deploy"
+    "preview": "vite preview"
   },
   "dependencies": {
-    "react": "^19.2.8",
-    "react-dom": "^19.2.8"
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
   },
   "devDependencies": {
-    "@tailwindcss/vite": "^4.3.3",
-    "@types/react": "^19.2.18",
-    "@types/react-dom": "^19.2.4",
+    "@tailwindcss/vite": "^4.3.5",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "latest",
     "@vitejs/plugin-rsc": "latest",
     "@vitejs/test-dep-cjs-events-extend": "file:./test-dep/cjs-events-extend",
@@ -31,9 +28,8 @@
     "@vitejs/test-dep-transitive-cjs": "file:./test-dep/transitive-cjs",
     "@vitejs/test-dep-transitive-use-sync-external-store": "file:./test-dep/transitive-use-sync-external-store",
     "rsc-html-stream": "^0.0.8",
-    "tailwindcss": "^4.3.3",
-    "vite": "^8.2.1",
-    "wrangler": "^4.124.0"
+    "tailwindcss": "^4.3.5",
+    "vite": "^8.4.2"
   },
   "stackblitz": {
     "installDependencies": false,

@@ -8,14 +8,14 @@
     "preview": "vite preview"
   },
   "dependencies": {
-    "react": "^19.2.8",
-    "react-dom": "^19.2.8",
-    "styled-components": "^6.5.3"
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "styled-components": "^6.7.0"
   },
   "devDependencies": {
-    "@swc/plugin-styled-components": "^13.0.0",
-    "@types/react": "^19.2.18",
-    "@types/react-dom": "^19.2.4",
+    "@swc/plugin-styled-components": "^18.0.5",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
     "@types/styled-components": "^5.1.36",
     "@vitejs/plugin-react-swc": "../../dist"
   }

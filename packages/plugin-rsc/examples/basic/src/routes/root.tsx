@@ -25,6 +25,7 @@ import { TestClientChunkServer } from './chunk/server'
 import { TestChunk2 } from './chunk2/server'
 import { ClientCounter, Hydrated } from './client'
 import { TestClientError } from './client-error/client'
+import { TestCspNonceNav } from './csp-nonce-nav/server'
 import { TestCssQueries } from './css-queries/server'
 import { TestCjsBuiltinInterop } from './deps/cjs-builtin-interop/server'
 import { TestClientInServer } from './deps/client-in-server/server'
@@ -52,8 +53,10 @@ import { TestPayloadServer } from './payload/server'
 import { TestReactCache } from './react-cache/server'
 import { TestSerializationServer } from './serialization/server'
 import { TestServerError } from './server-error/server'
+import { TestSharedClientCss } from './shared-client-css/server'
 import { TestCssClientNoSsr } from './style-client-no-ssr/server'
 import { TestStyleClient } from './style-client/client'
+import { TestStyleServerRepeated } from './style-server-repeated/server'
 import { TestStyleServer } from './style-server/server'
 import { TestStyleShared } from './style-shared/server'
 import { TestTailwind } from './tailwind'
@@ -79,6 +82,7 @@ export function Root(props: { url: URL }) {
         <ServerCounter />
         <TestStyleClient />
         <TestStyleServer />
+        <TestStyleServerRepeated url={props.url} />
         <TestStyleShared />
         <TestCssClientNoSsr url={props.url} />
         <TestTailwind />
@@ -133,8 +137,10 @@ export function Root(props: { url: URL }) {
         <TestExportAll />
         <TestClientChunkServer />
         <TestChunk2 />
+        <TestSharedClientCss />
         <TestUseId />
         <TestCjsBuiltinInterop />
+        <TestCspNonceNav url={props.url} />
       </body>
     </html>
   )

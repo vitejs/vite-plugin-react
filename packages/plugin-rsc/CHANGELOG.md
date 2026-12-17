@@ -1,3 +1,133 @@
+## <small>[0.5.41](https://github.com/vitejs/vite-plugin-react/compare/plugin-rsc%400.5.40...plugin-rsc%400.5.41) (2026-12-01)</small>
+### Bug Fixes
+
+* **rsc:** only resolve own properties in server reference lookups ([#1597](https://github.com/vitejs/vite-plugin-react/issues/1597)) ([d49c29b](https://github.com/vitejs/vite-plugin-react/commit/d49c29bad398255a71492bae8e57c72b1bfe2857))
+* **rsc:** register inline server functions at module scope ([#1598](https://github.com/vitejs/vite-plugin-react/issues/1598)) ([c832fca](https://github.com/vitejs/vite-plugin-react/commit/c832fca51492ba81aeb6156a57542ef09f102424))
+* **rsc:** use module runner start offset for server source maps ([#1600](https://github.com/vitejs/vite-plugin-react/issues/1600)) ([08053b4](https://github.com/vitejs/vite-plugin-react/commit/08053b42c54702ff1d8d48664435fca1e6e3ff00))
+
+### Miscellaneous Chores
+
+* **deps:** update all non-major dependencies ([#1594](https://github.com/vitejs/vite-plugin-react/issues/1594)) ([1012150](https://github.com/vitejs/vite-plugin-react/commit/101215073a899ab49af8531473670cafb338ce5b))
+* **deps:** update dependency @types/react to ^19.3.3 ([#1595](https://github.com/vitejs/vite-plugin-react/issues/1595)) ([814a97d](https://github.com/vitejs/vite-plugin-react/commit/814a97d63e4963b500d0cc87468c0f91b28dcd07))
+
+## <small>[0.5.40](https://github.com/vitejs/vite-plugin-react/compare/plugin-rsc%400.5.39...plugin-rsc%400.5.40) (2026-11-30)</small>
+### Features
+
+* **rsc:** add `setResourceOptionsCallback` to set a nonce on css links and ssr preloads ([#1573](https://github.com/vitejs/vite-plugin-react/issues/1573)) ([447ab62](https://github.com/vitejs/vite-plugin-react/commit/447ab6208f5fd85968e8307735e1198ea17148c2))
+
+### Bug Fixes
+
+* **deps:** update all non-major dependencies ([#1556](https://github.com/vitejs/vite-plugin-react/issues/1556)) ([55585e4](https://github.com/vitejs/vite-plugin-react/commit/55585e4f69f91722df3412dc1f4e9b1ff7cbe325))
+* **rsc:** bound the server reference require memo ([#1588](https://github.com/vitejs/vite-plugin-react/issues/1588)) ([db09c53](https://github.com/vitejs/vite-plugin-react/commit/db09c53973ef7dd524701c99f246d38f59526e16))
+* **rsc:** don't load `virtual:vite-rsc/encryption-key` outside of server environment ([#1587](https://github.com/vitejs/vite-plugin-react/issues/1587)) ([80cbf1d](https://github.com/vitejs/vite-plugin-react/commit/80cbf1da20ac6d70709faa70268073d0cc67ceca))
+* **rsc:** isolate staging for concurrent builds (fix [#1559](https://github.com/vitejs/vite-plugin-react/issues/1559)) ([#1560](https://github.com/vitejs/vite-plugin-react/issues/1560)) ([50172fe](https://github.com/vitejs/vite-plugin-react/commit/50172feeab28c19054feacd258dde36bbd7be3ed))
+* **rsc:** limit `findSourceMapURL` to transformed modules ([#1586](https://github.com/vitejs/vite-plugin-react/issues/1586)) ([7f5128b](https://github.com/vitejs/vite-plugin-react/commit/7f5128b168400c55a0b272b3d38d8029eb9e59d6))
+* **rsc:** pass environment config for `isFileLoadingAllowed` ([#1584](https://github.com/vitejs/vite-plugin-react/issues/1584)) ([135fbb9](https://github.com/vitejs/vite-plugin-react/commit/135fbb94b7d9b541701bc20beea1c63d72fc8afb))
+* **rsc:** share assets manifest between server builds ([#1575](https://github.com/vitejs/vite-plugin-react/issues/1575)) ([980b726](https://github.com/vitejs/vite-plugin-react/commit/980b7261ca4c326491f822494cc39c7f77f8745c))
+
+### Tests
+
+* **rsc:** drop rolldown-specific client sourcemap expectation ([#1558](https://github.com/vitejs/vite-plugin-react/issues/1558)) ([2c6e034](https://github.com/vitejs/vite-plugin-react/commit/2c6e0345c4ce87b6297c53333344eede7285d213))
+* **rsc:** keep csp nonce meta across client navigation in example ([#1576](https://github.com/vitejs/vite-plugin-react/issues/1576)) ([3a32fc2](https://github.com/vitejs/vite-plugin-react/commit/3a32fc279cd9dcf79d27bd60ca3ce67e9b4fdd4a))
+
+## <small>[0.5.39](https://github.com/vitejs/vite-plugin-react/compare/plugin-rsc%400.5.38...plugin-rsc%400.5.39) (2026-11-05)</small>
+### Features
+
+* **rsc:** allow rejecting server references during decodeReply/decodeAction ([#1520](https://github.com/vitejs/vite-plugin-react/issues/1520)) ([505da21](https://github.com/vitejs/vite-plugin-react/commit/505da21aa13b40470948f25c3d2093f746fc8e03))
+
+### Bug Fixes
+
+* **deps:** update all non-major dependencies ([#1517](https://github.com/vitejs/vite-plugin-react/issues/1517)) ([b3e9835](https://github.com/vitejs/vite-plugin-react/commit/b3e9835ff60cc8ca521f489f452659e3d49ce8bf))
+* **deps:** update all non-major dependencies ([#1531](https://github.com/vitejs/vite-plugin-react/issues/1531)) ([ef758ba](https://github.com/vitejs/vite-plugin-react/commit/ef758badba331bfcd182ed56e4e7ac0343d180c2))
+* **rsc:** inline packages with react in `dependencies` ([#1550](https://github.com/vitejs/vite-plugin-react/issues/1550)) ([d724b6b](https://github.com/vitejs/vite-plugin-react/commit/d724b6bc07a5f61e43d1a7d3cf9d87014100afb7))
+* **rsc:** reuse server css resources element across renders ([#1534](https://github.com/vitejs/vite-plugin-react/issues/1534)) ([9678b48](https://github.com/vitejs/vite-plugin-react/commit/9678b48b14104a7905baebd58fd9ff88a2309c29))
+
+### Documentation
+
+* **rsc:** document barrel package workaround for validate-imports ([#1519](https://github.com/vitejs/vite-plugin-react/issues/1519)) ([4ffd181](https://github.com/vitejs/vite-plugin-react/commit/4ffd18147ed9396d1c370f1e20e8443336fae83a))
+
+### Tests
+
+* **rsc:** use Fixture type alias ([#1551](https://github.com/vitejs/vite-plugin-react/issues/1551)) ([4a72c6d](https://github.com/vitejs/vite-plugin-react/commit/4a72c6d2d9d08aa682a48077fcdd79029cae74e4))
+
+## <small>[0.5.38](https://github.com/vitejs/vite-plugin-react/compare/plugin-rsc%400.5.37...plugin-rsc%400.5.38) (2026-10-15)</small>
+### Bug Fixes
+
+* **deps:** update react 19.3.1 ([#1509](https://github.com/vitejs/vite-plugin-react/issues/1509)) ([65a1dd5](https://github.com/vitejs/vite-plugin-react/commit/65a1dd560458ad76a6d351deadca2e388ab9fe10))
+* **rsc:** skip glob dynamic import specifiers in scan build strip ([#1506](https://github.com/vitejs/vite-plugin-react/issues/1506)) ([9147ee2](https://github.com/vitejs/vite-plugin-react/commit/9147ee29827a3062497285154af4a45191f4cf76))
+
+### Continuous Integration
+
+* **rsc:** speed up e2e matrix with test subsets and sharding ([#1507](https://github.com/vitejs/vite-plugin-react/issues/1507)) ([00be872](https://github.com/vitejs/vite-plugin-react/commit/00be872e8ecc917f9e0f890b29967d5e70934783))
+
+## <small>[0.5.37](https://github.com/vitejs/vite-plugin-react/compare/plugin-rsc%400.5.36...plugin-rsc%400.5.37) (2026-10-13)</small>
+### Features
+
+* **rsc:** expose closure captures in transformHoistInlineDirective meta ([#1496](https://github.com/vitejs/vite-plugin-react/issues/1496)) ([e465056](https://github.com/vitejs/vite-plugin-react/commit/e46505618d2b979cefc713c9f736f24094889536))
+
+### Bug Fixes
+
+* **rsc:** bind encrypted "use server" closures to their action id ([#1499](https://github.com/vitejs/vite-plugin-react/issues/1499)) ([e77496b](https://github.com/vitejs/vite-plugin-react/commit/e77496b974a59f7863c045a410e79453e16f5e82))
+* **rsc:** drop Server Function source from client sourcemaps ([#1497](https://github.com/vitejs/vite-plugin-react/issues/1497)) ([6f7c8a1](https://github.com/vitejs/vite-plugin-react/commit/6f7c8a14f67f023613b6c564212ffdfbce5c4f40))
+* **rsc:** keep CSS wrappers out of a trailing comment when a module has no final newline (fix [#1495](https://github.com/vitejs/vite-plugin-react/issues/1495)) ([#1494](https://github.com/vitejs/vite-plugin-react/issues/1494)) ([9a68f29](https://github.com/vitejs/vite-plugin-react/commit/9a68f295bedf8a7285d87047ece7b89f66c01247))
+
+### Miscellaneous Chores
+
+* **deps:** update dependency typescript to v7 ([#1422](https://github.com/vitejs/vite-plugin-react/issues/1422)) ([443be64](https://github.com/vitejs/vite-plugin-react/commit/443be648b4ea122e6535a6648040b3b0991c5d45))
+
+### Tests
+
+* **rsc:** remove TEST_SKIP_BUILD from e2e fixture ([#1502](https://github.com/vitejs/vite-plugin-react/issues/1502)) ([bd74d49](https://github.com/vitejs/vite-plugin-react/commit/bd74d49d812e52adf7f505f4f4db237e77a1c0f6))
+
+## <small>[0.5.36](https://github.com/vitejs/vite-plugin-react/compare/plugin-rsc%400.5.35...plugin-rsc%400.5.36) (2026-10-07)</small>
+### Bug Fixes
+
+* **deps:** update all non-major dependencies ([#1445](https://github.com/vitejs/vite-plugin-react/issues/1445)) ([ee97d2f](https://github.com/vitejs/vite-plugin-react/commit/ee97d2f3bd25cda8f06c27366722f01aaac0201f))
+* **deps:** update all non-major dependencies ([#1486](https://github.com/vitejs/vite-plugin-react/issues/1486)) ([98277e7](https://github.com/vitejs/vite-plugin-react/commit/98277e7d49fea7fa707170d2892738c8bfb5f1c0))
+* **deps:** update dependency es-module-lexer to v3 ([#1455](https://github.com/vitejs/vite-plugin-react/issues/1455)) ([f4e4a48](https://github.com/vitejs/vite-plugin-react/commit/f4e4a485f63cd75398c59c059d1223a0bad18025))
+* **deps:** update dependency srvx to v1 ([#1456](https://github.com/vitejs/vite-plugin-react/issues/1456)) ([a574a54](https://github.com/vitejs/vite-plugin-react/commit/a574a543844590dc06a706b303e108c530c9b7ad))
+* **rsc:** finalize asset manifest after css ([#1470](https://github.com/vitejs/vite-plugin-react/issues/1470)) ([14be507](https://github.com/vitejs/vite-plugin-react/commit/14be507bc5698547e24eab79dfd819071cc697f2))
+* **rsc:** resolve facade client entry with strictExecutionOrder ([#1480](https://github.com/vitejs/vite-plugin-react/issues/1480)) ([0982f02](https://github.com/vitejs/vite-plugin-react/commit/0982f0263f73270672c50e60f3fb2f06eb8f88e9))
+* **rsc:** use `crossOrigin: anonymous` for css ([#1469](https://github.com/vitejs/vite-plugin-react/issues/1469)) ([9b5ca53](https://github.com/vitejs/vite-plugin-react/commit/9b5ca53bc3d4a4a7ed8c38e50cbda031d55094ab))
+
+### Tests
+
+* **rsc:** fix `setupIsolatedFixture` in ecosystem CI ([#1471](https://github.com/vitejs/vite-plugin-react/issues/1471)) ([fd25651](https://github.com/vitejs/vite-plugin-react/commit/fd25651a5712227e99f21d782391a32834b4d5bc))
+* **rsc:** fix e2e flakes in use-cache-persistent and isolated fixture setup ([#1487](https://github.com/vitejs/vite-plugin-react/issues/1487)) ([7212f34](https://github.com/vitejs/vite-plugin-react/commit/7212f3486c987ae4bf046ff94501f80a48b90e7f))
+* **rsc:** make e2e file editor async and space out writes ([#1489](https://github.com/vitejs/vite-plugin-react/issues/1489)) ([8063121](https://github.com/vitejs/vite-plugin-react/commit/806312117b2879b576a167bfa7925c533b100e3a))
+* **rsc:** remove React canary checks ([#1463](https://github.com/vitejs/vite-plugin-react/issues/1463)) ([df9f995](https://github.com/vitejs/vite-plugin-react/commit/df9f9959e3df0038b3f5af1247d9ec688f4754d2))
+* **rsc:** run cloudflare e2e on a copy of starter-extra ([#1488](https://github.com/vitejs/vite-plugin-react/issues/1488)) ([c714161](https://github.com/vitejs/vite-plugin-react/commit/c714161e0ac85d959933cc652b276f021912c611))
+* **rsc:** wait for hydration in performance-track e2e ([#1490](https://github.com/vitejs/vite-plugin-react/issues/1490)) ([bbf45d7](https://github.com/vitejs/vite-plugin-react/commit/bbf45d7230aa0e89265729994804b32198380789))
+
+## <small>[0.5.35](https://github.com/vitejs/vite-plugin-react/compare/plugin-rsc%400.5.34...plugin-rsc%400.5.35) (2026-09-16)</small>
+### Features
+
+* **plugin-rsc:** expose Node.js stream APIs ([#1276](https://github.com/vitejs/vite-plugin-react/issues/1276)) ([32105d5](https://github.com/vitejs/vite-plugin-react/commit/32105d54dcbc1f3c47bfc73122d9d32ad4c1b582))
+
+### Bug Fixes
+
+* **deps:** update all non-major dependencies ([#1375](https://github.com/vitejs/vite-plugin-react/issues/1375)) ([9ab698e](https://github.com/vitejs/vite-plugin-react/commit/9ab698eafc38ffa14861db450291ed2f6f557557))
+* **deps:** update all non-major dependencies ([#1427](https://github.com/vitejs/vite-plugin-react/issues/1427)) ([fb2d6f3](https://github.com/vitejs/vite-plugin-react/commit/fb2d6f3635acbb0f3acbd0e9a914f6c620460957))
+* **deps:** update all non-major dependencies ([#1433](https://github.com/vitejs/vite-plugin-react/issues/1433)) ([61006e6](https://github.com/vitejs/vite-plugin-react/commit/61006e6f52124821c24121a78712f7162ae36f5b))
+* **deps:** update all non-major dependencies ([#1442](https://github.com/vitejs/vite-plugin-react/issues/1442)) ([55895a4](https://github.com/vitejs/vite-plugin-react/commit/55895a46a7bbed75f9a39a538d717f9207936bdc))
+* **deps:** update dependency magic-string to v1 ([#1443](https://github.com/vitejs/vite-plugin-react/issues/1443)) ([c9eba3e](https://github.com/vitejs/vite-plugin-react/commit/c9eba3e76ab2bfa9adcb8b69f9b165e5b4261cd0))
+* **deps:** update dependency strip-literal to v4 ([#1457](https://github.com/vitejs/vite-plugin-react/issues/1457)) ([9657ea1](https://github.com/vitejs/vite-plugin-react/commit/9657ea16b81e413421e864657598202bcb4b8a93))
+* **deps:** update react-related dependencies ([#1452](https://github.com/vitejs/vite-plugin-react/issues/1452)) ([61b650f](https://github.com/vitejs/vite-plugin-react/commit/61b650fe93c3fe30d79aa8615199cdcb0a2594f4))
+
+### Miscellaneous Chores
+
+* **deps:** update dependency @types/react-dom to ^19.2.5 ([#1432](https://github.com/vitejs/vite-plugin-react/issues/1432)) ([e7c2b6d](https://github.com/vitejs/vite-plugin-react/commit/e7c2b6d2fe406b5d8fdf06ca0a761ea289fa4fec))
+* **deps:** update dependency @types/react-dom to ^19.2.7 ([#1444](https://github.com/vitejs/vite-plugin-react/issues/1444)) ([f135533](https://github.com/vitejs/vite-plugin-react/commit/f135533ea918e8c5a548bd3af6e4cfb38e9bffe4))
+* **deps:** update tsdown to v0.23 ([#1451](https://github.com/vitejs/vite-plugin-react/issues/1451)) ([736efe2](https://github.com/vitejs/vite-plugin-react/commit/736efe2f004002abee693a44b405e70699432ecd))
+
+### Code Refactoring
+
+* **rsc:** replace utils package ([#1454](https://github.com/vitejs/vite-plugin-react/issues/1454)) ([389897e](https://github.com/vitejs/vite-plugin-react/commit/389897ed62ea16484ffa815b05c0169492a8dd18))
+
+### Tests
+
+* **rsc:** copy `use cache/server` mixed directive handling to `examples/use-cache-persistent` ([#1417](https://github.com/vitejs/vite-plugin-react/issues/1417)) ([523e45b](https://github.com/vitejs/vite-plugin-react/commit/523e45b8129219867383b2b25eb5fdbec30bbfc9))
+
 ## <small>[0.5.34](https://github.com/vitejs/vite-plugin-react/compare/plugin-rsc%400.5.33...plugin-rsc%400.5.34) (2026-08-07)</small>
 ### Features
 

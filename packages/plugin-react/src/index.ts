@@ -12,13 +12,23 @@ import {
   silenceUseClientWarning,
   virtualPreamblePlugin,
 } from '@vitejs/react-common'
-import type { Plugin, ServerOptions } from 'vite'
+import { createFilter, type Plugin, type ServerOptions } from 'vite'
 import { reactRefreshWrapperPlugin } from 'vite/internal'
 import type { ReactCompilerOptions } from '#optionalTypes'
 import { defaultCodeFilter, reactCompilerPreset } from './reactCompilerPreset'
 
 const _dirname = dirname(fileURLToPath(import.meta.url))
 const refreshRuntimePath = join(_dirname, 'refresh-runtime.js')
+
+interface ReactCompilerPluginOptions extends ReactCompilerOptions {
+  /**
+   * Log recoverable React Compiler diagnostics through Vite.
+   * Fatal diagnostics are always logged and fail the transform.
+   * @default false
+   * @deprecated Use `reportDiagnostics` instead
+   */
+  logDiagnostics?: boolean
+}
 
 export interface Options {
   /**
@@ -34,6 +44,16 @@ export interface Options {
    * @default /\/node_modules\//
    */
   exclude?: string | RegExp | Array<string | RegExp>
+  /**
+   * Can be used to skip fast refresh for certain files that won't run in the browser.
+   * @example options.include
+   */
+  refreshInclude?: string | RegExp | Array<string | RegExp>
+  /**
+   * Can be used to skip fast refresh for certain files that won't run in the browser.
+   * @default options.exclude
+   */
+  refreshExclude?: string | RegExp | Array<string | RegExp>
   /**
    * Control where the JSX factory is imported from.
    * https://oxc.rs/docs/guide/usage/transformer/jsx.html#import-source
@@ -59,15 +79,21 @@ export interface Options {
    * @default false
    * @experimental
    */
-  compiler?: boolean | ReactCompilerOptions
+  compiler?: boolean | ReactCompilerPluginOptions
 }
 
 const defaultIncludeRE = /\.[tj]sx?$/
 const defaultExcludeRE = /\/node_modules\//
 
-export default function viteReact(opts: Options = {}): Plugin[] {
+function viteReact(opts: Options = {}): Plugin[] {
   const include = opts.include ?? defaultIncludeRE
   const exclude = opts.exclude ?? defaultExcludeRE
+  const jsxRefreshInclude = makeIdFiltersToMatchWithQuery(
+    opts.refreshInclude ?? include,
+  )
+  const jsxRefreshExclude = makeIdFiltersToMatchWithQuery(
+    opts.refreshExclude ?? exclude,
+  )
 
   const jsxImportSource = opts.jsxImportSource ?? 'react'
   const jsxImportRuntime = `${jsxImportSource}/jsx-runtime`
@@ -98,8 +124,8 @@ export default function viteReact(opts: Options = {}): Plugin[] {
               runtime: 'classic',
               refresh,
             },
-            jsxRefreshInclude: makeIdFiltersToMatchWithQuery(include),
-            jsxRefreshExclude: makeIdFiltersToMatchWithQuery(exclude),
+            jsxRefreshInclude,
+            jsxRefreshExclude,
           },
         }
       } else {
@@ -110,8 +136,8 @@ export default function viteReact(opts: Options = {}): Plugin[] {
               importSource: opts.jsxImportSource,
               refresh,
             },
-            jsxRefreshInclude: makeIdFiltersToMatchWithQuery(include),
-            jsxRefreshExclude: makeIdFiltersToMatchWithQuery(exclude),
+            jsxRefreshInclude,
+            jsxRefreshExclude,
           },
           optimizeDeps: {
             rolldownOptions: { transform: { jsx: { runtime: 'automatic' } } },
@@ -160,8 +186,8 @@ export default function viteReact(opts: Options = {}): Plugin[] {
 
       return reactRefreshWrapperPlugin({
         cwd: process.cwd(),
-        include: makeIdFiltersToMatchWithQuery(include),
-        exclude: makeIdFiltersToMatchWithQuery(exclude),
+        include: jsxRefreshInclude,
+        exclude: jsxRefreshExclude,
         jsxImportSource,
         reactRefreshHost: opts.reactRefreshHost ?? '',
       }) as unknown as boolean
@@ -229,6 +255,14 @@ export default function viteReact(opts: Options = {}): Plugin[] {
         include: dependencies,
       },
     }),
+    buildStart() {
+      // `/@react-refresh` is not a file and has no `\0` prefix, so
+      // `server.fs.strict: 'extended'` denies it unless it is registered.
+      // Registering in `resolveId` is too late: the request does not reach it.
+      if (this.environment?.mode === 'dev') {
+        this.environment.addSafeModule?.(runtimePublicPath)
+      }
+    },
     resolveId: {
       filter: { id: exactRegex(runtimePublicPath) },
       handler(id) {
@@ -288,19 +322,28 @@ export default function viteReact(opts: Options = {}): Plugin[] {
 }
 
 function createReactCompilerPlugin(
-  options: ReactCompilerOptions,
+  { logDiagnostics, ...reactCompilerOptions }: ReactCompilerPluginOptions,
   include: NonNullable<Options['include']>,
   exclude: NonNullable<Options['exclude']>,
-  reactOptions: Pick<Options, 'jsxRuntime' | 'jsxImportSource'>,
+  reactOptions: Pick<
+    Options,
+    'jsxRuntime' | 'jsxImportSource' | 'refreshInclude' | 'refreshExclude'
+  >,
   isFastRefreshEnabled: () => boolean,
 ): Plugin {
-  let sourcemap = true
   let jsxDevelopment = false
   let compiler: typeof import('oxc-transform-react') | undefined
   const runtime =
-    options.target === '17' || options.target === '18'
+    reactCompilerOptions.target === '17' || reactCompilerOptions.target === '18'
       ? 'react-compiler-runtime'
       : 'react/compiler-runtime'
+  const jsxImportSource = reactOptions.jsxImportSource ?? 'react'
+  const jsxImportRuntime = `${jsxImportSource}/jsx-runtime`
+  const jsxImportDevRuntime = `${jsxImportSource}/jsx-dev-runtime`
+  const jsxRefreshFilter =
+    reactOptions.refreshInclude || reactOptions.refreshExclude
+      ? createFilter(reactOptions.refreshInclude, reactOptions.refreshExclude)
+      : undefined
 
   const loadCompiler = async (
     onError: (message: string) => never,
@@ -330,7 +373,6 @@ function createReactCompilerPlugin(
       }
     },
     configResolved(config) {
-      sourcemap = config.command !== 'build' || !!config.build.sourcemap
       jsxDevelopment = !config.isProduction
     },
     transform: {
@@ -341,9 +383,20 @@ function createReactCompilerPlugin(
         },
       },
       async handler(code, id) {
+        const [filepath] = id.split('?')
+        const isJSX = filepath.endsWith('x')
         const isClient = this.environment?.config.consumer !== 'server'
+        const refreshEnabled =
+          isClient &&
+          isFastRefreshEnabled() &&
+          (jsxRefreshFilter
+            ? jsxRefreshFilter(id)
+            : isJSX ||
+              code.includes(jsxImportRuntime) ||
+              code.includes(jsxImportDevRuntime))
+
         const shouldCompile =
-          options.compilationMode === 'annotation'
+          reactCompilerOptions.compilationMode === 'annotation'
             ? /['"]use memo['"]/.test(code)
             : defaultCodeFilter.test(code)
         // The config hook is not called when the plugin is used with Rolldown directly.
@@ -355,12 +408,19 @@ function createReactCompilerPlugin(
             runtime: reactOptions.jsxRuntime,
             development: jsxDevelopment,
             importSource: reactOptions.jsxImportSource,
-            refresh: isClient && isFastRefreshEnabled(),
+            refresh: refreshEnabled,
           },
-          reactCompiler: shouldCompile
-            ? { ...options, outputMode: isClient ? 'client' : 'ssr' }
-            : false,
-          sourcemap,
+          reactCompiler: !shouldCompile
+            ? false
+            : {
+                ...reactCompilerOptions,
+                reportDiagnostics: logDiagnostics,
+                outputMode: isClient ? 'client' : 'ssr',
+              },
+          sourcemap: this.environment
+            ? this.environment.config.command !== 'build' ||
+              !!this.environment.config.build.sourcemap
+            : true /* direct Rolldown case */,
         })
         const diagnostics = result.errors.map(
           (error) =>
@@ -382,10 +442,13 @@ function createReactCompilerPlugin(
   }
 }
 
-viteReact.preambleCode = preambleCode
+const viteReactWithPreamble: typeof viteReact & { preambleCode: string } =
+  Object.assign(viteReact, { preambleCode })
+
+export default viteReactWithPreamble
 
 export { reactCompilerPreset }
-export type { ReactCompilerOptions }
+export type { ReactCompilerPluginOptions as ReactCompilerOptions }
 
 // Compat for require
 function viteReactForCjs(this: unknown, options: Options): Plugin[] {

@@ -30,10 +30,12 @@ test.describe('build-cloudflare', () => {
     buildCommand: 'pnpm cf-build',
     command: 'pnpm cf-preview',
   })
-  defineTest(f)
+  defineTest(f, {
+    rscOutDir: '.cloudflare/output/v1/workers/vite-rsc-react-router-rsc/bundle',
+  })
 })
 
-function defineTest(f: Fixture) {
+function defineTest(f: Fixture, { rscOutDir = 'dist/rsc' } = {}) {
   test('client', async ({ page }) => {
     await page.goto(f.url('./about'))
     await waitForHydration(page)
@@ -71,7 +73,7 @@ function defineTest(f: Fixture) {
         )
       const manifest = JSON.parse(
         readFileSync(
-          f.root + '/dist/ssr/__vite_rsc_assets_manifest.js',
+          `${f.root}/${rscOutDir}/__vite_rsc_assets_manifest.js`,
           'utf-8',
         ).slice('export default '.length),
       )
@@ -97,7 +99,9 @@ function defineTest(f: Fixture) {
       ).toBeVisible()
 
       const editor = f.createEditor('app/routes/about.tsx')
-      editor.edit((s) => s.replace('Client counter:', 'Client [edit] counter:'))
+      await editor.edit((s) =>
+        s.replace('Client counter:', 'Client [edit] counter:'),
+      )
 
       await expect(
         page.getByRole('button', { name: 'Client [edit] counter: 1' }),
@@ -112,7 +116,7 @@ function defineTest(f: Fixture) {
       await page.getByText('This is the home page.').click()
 
       const editor = f.createEditor('app/routes/home.tsx')
-      editor.edit((s) =>
+      await editor.edit((s) =>
         s.replace('This is the home page.', 'This is the home [edit] page.'),
       )
 

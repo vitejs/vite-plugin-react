@@ -1,6 +1,6 @@
-import { tinyassert } from '@hiogawa/utils'
 import MagicString from 'magic-string'
 import type { ESTree } from 'vite'
+import { tinyassert } from '../utils/shared'
 import {
   scanModuleExports,
   type ModuleExportEntry,
@@ -67,6 +67,10 @@ export function transformWrapExport(
   viteAst: ESTree.Program,
   options: TransformWrapExportOptions,
 ): TransformWrapExportResult {
+  // Keep code emitted at the end off the last line, which may be a comment.
+  if (!input.endsWith('\n')) {
+    input += '\n'
+  }
   const output = new MagicString(input)
   const exportNames: string[] = []
   const appendedCode: string[] = []

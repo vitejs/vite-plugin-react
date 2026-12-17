@@ -2,6 +2,62 @@
 
 ## Unreleased
 
+## 6.3.1 (2026-12-02)
+
+### Register `/@react-refresh` as a safe module for `server.fs.strict: 'extended'` ([#1593](https://github.com/vitejs/vite-plugin-react/pull/1593))
+
+With Vite 8.4's `server.fs.strict: 'extended'`, the refresh runtime was denied and HMR stopped working.
+
+## 6.3.0 (2026-11-09)
+
+### Make `reactCompilerPreset` work with `@rolldown/plugin-babel`'s `parallel` option ([#1549](https://github.com/vitejs/vite-plugin-react/pull/1549))
+
+`reactCompilerPreset` now refers to its Babel preset by module path instead of by function, so it can be sent to worker threads.
+
+## 6.2.1 (2026-11-02)
+
+### Fix `refreshInclude` and `refreshExclude` options not working ([#1543](https://github.com/vitejs/vite-plugin-react/pull/1543))
+
+Fix mistake from #1516
+
+## 6.2.0 (2026-11-02)
+
+### Add `refreshInclude` and `refreshExclude` options ([#1516](https://github.com/vitejs/vite-plugin-react/pull/1516))
+
+Add `refreshInclude` and `refreshExclude` options to skip fast refresh for certain files that won't run in the browser.
+
+### Expand `oxc-transform-react` peer dependency range ([#1540](https://github.com/vitejs/vite-plugin-react/pull/1540))
+
+The peer dependency version range for `oxc-transform-react` was expanded from `^0.152.0` to `>=0.152.0 <0.157.0`.
+
+### Expand `@rolldown/plugin-babel` peer dependency range ([#1541](https://github.com/vitejs/vite-plugin-react/pull/1541))
+
+The peer dependency version range for `@rolldown/plugin-babel` was expanded from `^0.1.7 || ^0.2.0` to `^0.1.7 || ^0.2.0 || ^0.3.0`.
+
+## 6.1.2 (2026-10-05)
+
+### Fix HMR for compound components ([#1484](https://github.com/vitejs/vite-plugin-react/pull/1484))
+
+Adding or removing a component from a compound component was not handled, creating stale updates. Doing this now triggers hmr invalidate on the file and propagates the invalidation to importers.
+
+### Fix `compiler.logDiagnostics` option not working ([#1483](https://github.com/vitejs/vite-plugin-react/pull/1483))
+
+With `oxc-transform-react` >= 0.148, the `logDiagnostics` was not working. This version fixes it and requires `oxc-transform-react` >= 0.152 as a peer dependency if you are using the `compiler` option. `compiler.logDiagnostics` option is now deprecated and should be swapped for the builtin `compiler.reportDiagnostics`.
+
+### Disable refresh for non-jsx with compiler enabled (fix [#1478](https://github.com/vitejs/vite-plugin-react/issues/1478)) ([#1485](https://github.com/vitejs/vite-plugin-react/pull/1485))
+
+When the compiler was enabled, TS files could trigger fast refresh which would cause runtime errors. The logic now follows what the builtin oxc plugin in Vite does.
+
+## 6.1.1 (2026-08-28)
+
+### Add `compiler.logDiagnostics` option
+
+Recoverable React Compiler diagnostics are no longer logged by default. Set `compiler.logDiagnostics` to `true` to log them through Vite. Fatal diagnostics are always logged and fail the transform.
+
+### Respect environment sourcemap option for React Compiler transform when `builder.sharedPlugins` is enabled ([#1439](https://github.com/vitejs/vite-plugin-react/pull/1439))
+
+The React Compiler transform was using the top-level sourcemap option instead of the environment sourcemap option. This caused a problem when the experimental `builder.sharedPlugins` was enabled.
+
 ## 6.1.0 (2026-08-19)
 
 ### Add experimental native React Compiler support ([#1419](https://github.com/vitejs/vite-plugin-react/pull/1419))

@@ -1,4 +1,6 @@
+import fs from 'node:fs'
 import { SourceMap, type SourceMapPayload } from 'node:module'
+import path from 'node:path'
 import { expect, test, type Page } from '@playwright/test'
 import * as vite from 'vite'
 import { useFixture } from './fixture'
@@ -87,26 +89,20 @@ const serverReferenceCases: {
   },
   {
     route: '/inline-directive',
-    // Inline source locations previously resolved to the directive function.
-    // https://github.com/hi-ogawa/vite-plugins/issues/781#issuecomment-2849009525
+    // Inline server functions are registered at module scope, so the location
+    // React records at registration resolves to the start of the module.
     references: [
       {
-        // Rolldown currently resolves to the following arrow instead.
         name: 'inline-directive',
-        rolldown: '/src/features/inline-directive/server.tsx:10:8',
-        rollup: '/src/features/inline-directive/server.tsx:5:2',
+        rolldown: '/src/features/inline-directive/server.tsx:0:0',
       },
       {
-        // Rolldown currently resolves to the rendered section instead.
         name: 'inline-arrow',
-        rolldown: '/src/features/inline-directive/server.tsx:16:4',
-        rollup: '/src/features/inline-directive/server.tsx:10:8',
+        rolldown: '/src/features/inline-directive/server.tsx:0:0',
       },
       {
-        // Rolldown currently resolves to the end of the JSX element instead.
         name: 'inline-function-expression',
-        rolldown: '/src/features/inline-directive/server.tsx:32:11',
-        rollup: '/src/features/inline-directive/server.tsx:28:12',
+        rolldown: '/src/features/inline-directive/server.tsx:0:0',
       },
     ],
   },
@@ -219,6 +215,43 @@ test.describe('source map', () => {
       await button.click()
       await expect(button).toContainText(`at ${item.functionName} (`)
     }
+  })
+})
+
+test.describe('source map build', () => {
+  const f = useFixture({
+    root: 'examples/source-map',
+    mode: 'build',
+    buildCommand: 'pnpm build --sourcemap',
+  })
+
+  // `dist/client` is published as a whole, so check every emitted file.
+  test('omits Server Function sources from client output', () => {
+    const dir = path.join(f.root, 'dist/client')
+    const files = fs
+      .readdirSync(dir, { recursive: true, encoding: 'utf-8' })
+      .filter((file) => /\.js(\.map)?$/.test(file))
+    const sources = files
+      .filter((file) => file.endsWith('.map'))
+      .flatMap((file) => {
+        const payload = JSON.parse(
+          fs.readFileSync(path.join(dir, file), 'utf-8'),
+        ) as Partial<SourceMapPayload>
+        return payload.sources!.map(
+          (source, i) => [source, payload.sourcesContent?.[i] ?? ''] as const,
+        )
+      })
+    const clientSource = sources.find(([source]) =>
+      source?.endsWith('/server-reference-from-client/client.tsx'),
+    )?.[1]
+    expect(clientSource).toContain('clientImportedAction')
+    const serverCode = files.flatMap((file) => {
+      const content = fs.readFileSync(path.join(dir, file), 'utf-8')
+      return ['use server', 'client-imported Server Function called']
+        .filter((text) => content.includes(text))
+        .map((text) => `${file}: ${text}`)
+    })
+    expect(serverCode).toEqual([])
   })
 })
 

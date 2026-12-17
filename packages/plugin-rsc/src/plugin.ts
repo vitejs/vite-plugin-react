@@ -3,10 +3,10 @@ import fs from 'node:fs'
 import { createRequire } from 'node:module'
 import path from 'node:path'
 import { pathToFileURL } from 'node:url'
-import { createDebug } from '@hiogawa/utils'
 import { exactRegex, prefixRegex } from '@rolldown/pluginutils'
 import * as esModuleLexer from 'es-module-lexer'
 import MagicString from 'magic-string'
+import { createDebug } from 'obug'
 import { toNodeHandler } from 'srvx/node'
 import { stripLiteral } from 'strip-literal'
 import * as vite from 'vite'
@@ -27,6 +27,7 @@ import {
 } from 'vite'
 import { crawlFrameworkPkgs } from 'vitefu'
 import vitePluginRscCore from './core/plugin'
+import type { ResourceOptionsCallback } from './core/shared'
 import { cjsModuleRunnerPlugin } from './plugins/cjs'
 import { vitePluginFindSourceMapURL } from './plugins/find-source-map-url'
 import {
@@ -123,6 +124,7 @@ class RscPluginManager {
   bundles: Record<string, Rollup.OutputBundle> = {}
   buildAssetsManifest: AssetsManifest | undefined
   isScanBuild: boolean = false
+  shareAssetsManifest: boolean = true
   clientReferenceMetaMap: Record<string, ClientReferenceMeta> = {}
   clientReferenceGroups: Record</* group name*/ string, ClientReferenceMeta[]> =
     {}
@@ -157,16 +159,34 @@ class RscPluginManager {
 
   writeAssetsManifest(environmentNames: string[]): void {
     // write client manifest to all non-client builds during post-build step.
-    // this makes each server build to be self-contained and deploy-able for cloudflare.
+    // by default, only the rsc build gets the full manifest and other server builds re-export it,
+    // relying on an import between the two builds in the same way `import.meta.viteRsc.loadModule` does.
+    // `shareAssetsManifest: false` writes a full copy to each server build to keep each self-contained.
     const assetsManifestCode = `export default ${serializeValueWithRuntime(
       this.buildAssetsManifest,
     )}`
-    for (const name of environmentNames) {
-      const manifestPath = path.join(
+    const getManifestPath = (name: string) =>
+      path.join(
         this.config.environments[name]!.build.outDir,
         BUILD_ASSETS_MANIFEST_NAME,
       )
-      fs.writeFileSync(manifestPath, assetsManifestCode)
+    const sharedPath =
+      this.shareAssetsManifest && environmentNames.includes('rsc')
+        ? getManifestPath('rsc')
+        : undefined
+    for (const name of environmentNames) {
+      const manifestPath = getManifestPath(name)
+      if (sharedPath && manifestPath !== sharedPath) {
+        const importPath = normalizeRelativePath(
+          path.relative(path.dirname(manifestPath), sharedPath),
+        )
+        fs.writeFileSync(
+          manifestPath,
+          `export { default } from ${JSON.stringify(importPath)}\n`,
+        )
+      } else {
+        fs.writeFileSync(manifestPath, assetsManifestCode)
+      }
     }
   }
 
@@ -192,6 +212,16 @@ export type RscPluginOptions = {
   /** @default false */
   loadModuleDevProxy?: boolean
 
+  /**
+   * Write the full assets manifest (`__vite_rsc_assets_manifest.js`) only to the `rsc` build
+   * and make the other server builds re-export it.
+   * Set `false` to write a full copy to each server build, for deployments where
+   * the `ssr` and `rsc` outputs are deployed separately
+   * (for example, two Workers joined by a service binding).
+   * @default true
+   */
+  shareAssetsManifest?: boolean
+
   rscCssTransform?: false | { filter?: (id: string) => boolean }
 
   /**
@@ -206,10 +236,21 @@ export type RscPluginOptions = {
   enableActionEncryption?: boolean
 
   /**
-   * By default, the plugin uses a build-time generated encryption key for
-   * "use server" closure argument binding.
-   * This can be overwritten by configuring `defineEncryptionKey` option,
-   * for example, to obtain a key through environment variable during runtime.
+   * JavaScript expression evaluated at runtime on the server that returns (or
+   * resolves to) a base64-encoded key for encrypting "use server" closure
+   * arguments, e.g. `'process.env.MY_ENCRYPTION_KEY'`.
+   *
+   * By default, the plugin generates a random key at build time and writes it
+   * into the build output. This option moves the key out of the build into a
+   * runtime secret, so that:
+   * - the key isn't stored in build artifacts,
+   * - it can be rotated without rebuilding, and
+   * - server instances built separately from the same source share one key.
+   *
+   * It isn't meant to keep encrypted closures valid across different versions
+   * of the app. Action ids can change when the source changes, and the
+   * encryption format may change between plugin versions.
+   *
    * cf. https://nextjs.org/docs/app/guides/data-security#overwriting-encryption-keys-advanced
    */
   defineEncryptionKey?: string
@@ -378,13 +419,17 @@ export function vitePluginRscMinimal(
                 // `preserveServerReferences` can reach action loading without their
                 // modules entering the graph during replay. Transform the target on
                 // demand to populate metadata before validating its ID.
+                // The ID comes from the request, so check `server.fs` access here.
+                // `transformRequest` skips that check in server environments.
+                // https://github.com/vitejs/vite/blob/adc761d6e123c1fd0917c8b80e0d1050689ccbcd/packages/vite/src/node/server/environment.ts#L321
+                // https://github.com/vitejs/vite/blob/adc761d6e123c1fd0917c8b80e0d1050689ccbcd/packages/vite/src/node/server/hmr.ts#L1172
                 try {
                   // https://github.com/vitejs/vite/blob/a477454442eff649b430f9e3c6caf2500fcb7183/packages/vite/src/node/server/transformRequest.ts#L170-L175
                   const resolved = await this.resolve(parsed.id)
                   const id = resolved?.id ?? parsed.id
                   // https://github.com/vitejs/vite/blob/a477454442eff649b430f9e3c6caf2500fcb7183/packages/vite/src/node/server/transformRequest.ts#L271-L282
                   const allowed = isFileLoadingAllowed(
-                    manager.config,
+                    this.environment.config,
                     slash(cleanUrl(id)),
                   )
                   if (allowed) {
@@ -434,13 +479,6 @@ export default function vitePluginRsc(
       .normalize(rscOutDir)
       .startsWith(path.normalize(ssrOutDir) + path.sep)
 
-    const tempRscOutDir = path.join(
-      builder.config.root,
-      'node_modules',
-      '.vite-rsc-temp',
-      'rsc',
-    )
-
     // rsc -> ssr -> rsc -> client -> ssr
     ensureEnvironmentImportsEntryFallback(builder.config)
     manager.isScanBuild = true
@@ -456,28 +494,35 @@ export default function vitePluginRsc(
     logStep('[3/5] build rsc environment...')
     await builder.build(builder.environments.rsc!)
 
-    // Evacuate RSC output to temp before SSR build overwrites it
-    if (rscInsideSsr) {
-      if (fs.existsSync(tempRscOutDir)) {
-        fs.rmSync(tempRscOutDir, { recursive: true })
+    let stagingDir: string | undefined
+    try {
+      // Evacuate RSC output to a build-specific directory before SSR overwrites it.
+      if (rscInsideSsr) {
+        const stagingRoot = path.join(
+          builder.config.root,
+          'node_modules',
+          '.vite-rsc-temp',
+        )
+        fs.mkdirSync(stagingRoot, { recursive: true })
+        stagingDir = fs.mkdtempSync(path.join(stagingRoot, 'rsc-'))
+        fs.renameSync(rscOutDir, path.join(stagingDir, 'rsc'))
       }
-      fs.mkdirSync(path.dirname(tempRscOutDir), { recursive: true })
-      fs.renameSync(rscOutDir, tempRscOutDir)
-    }
 
-    manager.stabilize()
-    logStep('[4/5] build client environment...')
-    await builder.build(builder.environments.client!)
-    logStep('[5/5] build ssr environment...')
-    await builder.build(builder.environments.ssr!)
+      manager.stabilize()
+      logStep('[4/5] build client environment...')
+      await builder.build(builder.environments.client!)
+      logStep('[5/5] build ssr environment...')
+      await builder.build(builder.environments.ssr!)
 
-    // Restore RSC output from temp after SSR build
-    if (rscInsideSsr) {
-      if (fs.existsSync(rscOutDir)) {
-        fs.rmSync(rscOutDir, { recursive: true })
+      if (stagingDir) {
+        fs.rmSync(rscOutDir, { recursive: true, force: true })
+        fs.mkdirSync(path.dirname(rscOutDir), { recursive: true })
+        fs.renameSync(path.join(stagingDir, 'rsc'), rscOutDir)
       }
-      fs.mkdirSync(path.dirname(rscOutDir), { recursive: true })
-      fs.renameSync(tempRscOutDir, rscOutDir)
+    } finally {
+      if (stagingDir) {
+        fs.rmSync(stagingDir, { recursive: true, force: true })
+      }
     }
 
     manager.writeAssetsManifest(['ssr', 'rsc'])
@@ -498,8 +543,12 @@ export default function vitePluginRsc(
             vite.mergeConfig(config.rsc, rscPluginOptions),
           )
         }
-        // crawl packages with "react" in "peerDependencies" to bundle react deps on server
+        // crawl packages with "react" in "peerDependencies" or "dependencies" to bundle react deps on server
         // see https://github.com/svitejs/vitefu/blob/d8d82fa121e3b2215ba437107093c77bde51b63b/src/index.js#L95-L101
+        // without "noExternal", they are externalized, so their "use client" modules run as server code.
+        // without "optimizeDeps.exclude", pre-bundling drops "use client" on their internal modules.
+        // "dependencies" is a fallback for packages such as `@workspace/ui` in the shadcn monorepo template,
+        // which list "react" there instead of in "peerDependencies"
         const result = await crawlFrameworkPkgs({
           root: process.cwd(),
           isBuild: env.command === 'build',
@@ -507,8 +556,11 @@ export default function vitePluginRsc(
             if ([PKG_NAME, 'react-dom'].includes(pkgJson.name)) {
               return
             }
-            const deps = pkgJson['peerDependencies']
-            return deps && 'react' in deps
+            const peerDeps = pkgJson['peerDependencies']
+            const deps = pkgJson['dependencies']
+            return (
+              (peerDeps && 'react' in peerDeps) || (deps && 'react' in deps)
+            )
           },
         })
         const noExternal = [
@@ -628,6 +680,8 @@ export default function vitePluginRsc(
         if (Number(vite.version.split('.')[0]) >= 7) {
           rscPluginOptions.useBuildAppHook ??= true
         }
+        manager.shareAssetsManifest =
+          rscPluginOptions.shareAssetsManifest ?? true
       },
       buildApp: {
         async handler(builder) {
@@ -1141,9 +1195,15 @@ export function createRpcClient(params) {
         },
       },
       // client build
-      generateBundle(_options, bundle) {
-        // copy assets from rsc build to client build
-        if (this.environment.name === 'client') {
+      generateBundle: {
+        // Use post to process the client bundle after `vite:css-post` has
+        // removed pure CSS chunks and updated their importers.
+        order: 'post',
+        handler(_options, bundle) {
+          // copy assets from rsc build to client build
+          if (this.environment.name !== 'client') return
+          if (manager.isScanBuild) return
+
           const rscBundle = manager.bundles['rsc']!
 
           // when css code split is disabled, treat vite's single css bundle `style.css`
@@ -1189,7 +1249,7 @@ export function createRpcClient(params) {
           }
 
           const serverResources: Record<string, AssetDeps> = {}
-          const rscAssetDeps = collectAssetDeps(rscBundle)
+          const rscAssetDeps = collectAssetDeps(rscBundle).idToDeps
           for (const [id, meta] of Object.entries(
             manager.serverResourcesMetaMap,
           )) {
@@ -1202,7 +1262,7 @@ export function createRpcClient(params) {
             )
           }
 
-          const assetDeps = collectAssetDeps(bundle)
+          const { idToDeps: assetDeps, chunkToDeps } = collectAssetDeps(bundle)
           let clientEntryUrl: string | RuntimeAsset | undefined
           let clientEntryDeps: AssetDeps | undefined
 
@@ -1221,19 +1281,24 @@ export function createRpcClient(params) {
           // When customClientEntry is enabled, don't require "index" entry
           // and don't merge entry deps into client references
           if (!rscPluginOptions.customClientEntry) {
-            const entry = Object.values(assetDeps).find(
-              (v) => v.chunk.name === 'index' && v.chunk.isEntry,
+            // Look up the entry chunk at chunk level rather than through
+            // `assetDeps`, which is keyed by module id. The entry can be an
+            // empty facade (no `moduleIds`) that imports a shared chunk holding
+            // the entry's modules, e.g. with `strictExecutionOrder`.
+            const entry = [...chunkToDeps].find(
+              ([chunk]) => chunk.name === 'index' && chunk.isEntry,
             )
             if (!entry) {
               throw new Error(
                 `[vite-rsc] Client build must have an entry chunk named "index". Use 'customClientEntry' option to disable this requirement.`,
               )
             }
-            clientEntryDeps = assetsURLOfDeps(entry.deps, manager)
+            const [entryChunk, entryDeps] = entry
+            clientEntryDeps = assetsURLOfDeps(entryDeps, manager)
             for (const [key, deps] of Object.entries(clientReferenceDeps)) {
               clientReferenceDeps[key] = mergeAssetDeps(deps, clientEntryDeps)
             }
-            clientEntryUrl = assetsURL(entry.chunk.fileName, manager)
+            clientEntryUrl = assetsURL(entryChunk.fileName, manager)
           }
 
           manager.buildAssetsManifest = {
@@ -1243,7 +1308,7 @@ export function createRpcClient(params) {
             serverResources,
             cssLinkPrecedence: rscPluginOptions.cssLinkPrecedence,
           }
-        }
+        },
       },
       // non-client builds can load assets manifest as external
       renderChunk(code, chunk) {
@@ -1832,9 +1897,19 @@ function customOptimizerMetadataPlugin({
 }): Plugin[] {
   const MEATADATA_FILE = '_metadata-rsc.json'
 
-  type EsbuildPlugin = NonNullable<
-    NonNullable<ResolvedConfig['optimizeDeps']['esbuildOptions']>['plugins']
-  >[number]
+  // Only used on Vite 7, which depends on esbuild. Typed locally so that
+  // plugin-rsc doesn't need esbuild, an optional peer of Vite 8, for types.
+  type EsbuildPlugin = {
+    name: string
+    setup(build: {
+      initialOptions: { outdir?: string }
+      onEnd(
+        callback: (result: {
+          metafile?: { inputs: Record<string, unknown> }
+        }) => void,
+      ): void
+    }): void
+  }
 
   function optimizerPluginEsbuild(): EsbuildPlugin {
     return {
@@ -1950,6 +2025,12 @@ function vitePluginDefineEncryptionKey(
         filter: { id: exactRegex('\0virtual:vite-rsc/encryption-key') },
         handler(id) {
           if (id === '\0virtual:vite-rsc/encryption-key') {
+            // server-only module, since the key must never reach the client.
+            if (this.environment.name !== serverEnvironmentName) {
+              this.error(
+                `[vite-rsc] 'virtual:vite-rsc/encryption-key' is only available in '${serverEnvironmentName}' environment`,
+              )
+            }
             if (this.environment.mode === 'build') {
               // during build, load key from an external file to make chunks stable.
               return `export default () => ${KEY_PLACEHOLDER}`
@@ -2056,19 +2137,22 @@ function vitePluginUseServer(
             )
             const enableEncryption =
               useServerPluginOptions.enableActionEncryption ?? true
+            const getActionId = (name: string) =>
+              `${getServerReference().referenceKey}#${name}`
             const result = transformServerActionServer_(code, ast, {
               runtime: (value, name) =>
                 `$$ReactServer.registerServerReference(${value}, ${JSON.stringify(
                   getServerReference().referenceKey,
                 )}, ${JSON.stringify(name)})`,
               rejectNonAsyncFunction: true,
+              hoistRuntime: true,
               encode: enableEncryption
-                ? (value) =>
-                    `__vite_rsc_encryption_runtime.encryptActionBoundArgs(${value})`
+                ? (value, name) =>
+                    `__vite_rsc_encryption_runtime.encryptActionBoundArgs(${value}, ${JSON.stringify(getActionId(name))})`
                 : undefined,
               decode: enableEncryption
-                ? (value) =>
-                    `await __vite_rsc_encryption_runtime.decryptActionBoundArgs(${value})`
+                ? (value, name) =>
+                    `await __vite_rsc_encryption_runtime.decryptActionBoundArgs(${value}, ${JSON.stringify(getActionId(name))})`
                 : undefined,
             })
             const output = result.output
@@ -2145,7 +2229,12 @@ function vitePluginUseServer(
             )
             return {
               code: output.toString(),
-              map: output.generateMap({ hires: 'boundary' }),
+              // Drop the proxy's sourcemap in builds so the server module's
+              // source doesn't ship in the client sourcemap's `sourcesContent`.
+              map:
+                this.environment.mode === 'build'
+                  ? { mappings: '' }
+                  : output.generateMap({ hires: 'boundary' }),
             }
           }
         },
@@ -2165,11 +2254,12 @@ function vitePluginUseServer(
         code += `
   ${key}: async () => {
     const {${exports}} = await import(${id});
-    return {${exports}};
+    return Object.assign(Object.create(null), {${exports}});
   },
 `
       }
-      code = `export default {${code}};\n`
+      // null prototype so a client-supplied id never resolves an inherited name
+      code = `export default Object.assign(Object.create(null), {${code}});\n`
       return { code, map: null }
     }),
   ]
@@ -2302,7 +2392,7 @@ function collectAssetDeps(bundle: Rollup.OutputBundle) {
       idToDeps[id] = { chunk, deps }
     }
   }
-  return idToDeps
+  return { idToDeps, chunkToDeps }
 }
 
 function collectAssetDepsInner(
@@ -2442,7 +2532,11 @@ function vitePluginRscCss(
 
     // skip transform if no css imports
     const result = esModuleLexer.parse(code)
-    if (!result[0].some((i) => i.t === 1 && i.n && isCSSRequest(i.n))) {
+    if (
+      !result[0].some(
+        (i) => i.type === 'static' && i.specifier && isCSSRequest(i.specifier),
+      )
+    ) {
       return false
     }
     // transform only function exports with capital names, e.g.
@@ -2709,30 +2803,46 @@ function generateResourcesCode(
   const ResourcesFn = (
     React: typeof import('react'),
     deps: ResolvedAssetDeps,
-    RemoveDuplicateServerCss?: React.FC,
-    precedence?: string,
+    RemoveDuplicateServerCss: React.FC | undefined,
+    precedence: string | undefined,
+    getResourceOptionsCallback: () => ResourceOptionsCallback | undefined,
   ) => {
+    // `deps` is static for this module, so reuse the element across renders
+    // while the nonce stays the same, which it does within a request. React
+    // Flight serializes an element it has already written as a short
+    // reference, so a component rendered many times doesn't repeat every
+    // stylesheet link in the RSC payload.
+    let cachedNonce: string | undefined
+    let cachedElement: React.ReactNode
     return function Resources() {
-      return React.createElement(React.Fragment, null, [
-        ...deps.css.map((href: string) =>
-          React.createElement('link', {
-            key: 'css:' + href,
-            rel: 'stylesheet',
-            ...(precedence ? { precedence } : {}),
-            href: href,
-            'data-rsc-css-href': href,
-          }),
-        ),
-        RemoveDuplicateServerCss &&
-          React.createElement(RemoveDuplicateServerCss, {
-            key: 'remove-duplicate-css',
-          }),
-      ])
+      const nonce = getResourceOptionsCallback()?.()?.nonce
+      if (!cachedElement || nonce !== cachedNonce) {
+        cachedElement = React.createElement(React.Fragment, null, [
+          ...deps.css.map((href: string) =>
+            React.createElement('link', {
+              key: 'css:' + href,
+              rel: 'stylesheet',
+              crossOrigin: 'anonymous',
+              ...(nonce ? { nonce } : {}),
+              ...(precedence ? { precedence } : {}),
+              href: href,
+              'data-rsc-css-href': href,
+            }),
+          ),
+          RemoveDuplicateServerCss &&
+            React.createElement(RemoveDuplicateServerCss, {
+              key: 'remove-duplicate-css',
+            }),
+        ])
+        cachedNonce = nonce
+      }
+      return cachedElement
     }
   }
 
   return `
 import __vite_rsc_react__ from "react";
+import { getResourceOptionsCallbackInternal as __vite_rsc_get_resource_options_callback__ } from "${resolvePackage(`${PKG_NAME}/core/rsc`)}";
 
 ${
   manager.config.command === 'serve'
@@ -2745,6 +2855,7 @@ export const Resources = (${ResourcesFn.toString()})(
   ${depsCode},
   RemoveDuplicateServerCss,
   ${usePrecedence ? `"vite-rsc/importer-resources"` : `undefined`},
+  __vite_rsc_get_resource_options_callback__,
 );
 `
 }

@@ -126,16 +126,14 @@ export function useFixture(options: {
   // https://playwright.dev/docs/test-retries
   test.beforeAll(async () => {
     if (options.mode === 'build') {
-      if (!process.env.TEST_SKIP_BUILD) {
-        const buildProc = runCli({
-          command: options.buildCommand ?? `pnpm build`,
-          label: `${options.root}:build`,
-          cwd,
-          ...options.cliOptions,
-        })
-        await buildProc.done
-        assert(buildProc.proc.exitCode === 0)
-      }
+      const buildProc = runCli({
+        command: options.buildCommand ?? `pnpm build`,
+        label: `${options.root}:build`,
+        cwd,
+        ...options.cliOptions,
+      })
+      await buildProc.done
+      assert(buildProc.proc.exitCode === 0)
     }
     if (options.mode) await startServer()
   })
@@ -159,12 +157,29 @@ export function useFixture(options: {
   }
 }
 
+// Wait at least 100ms between writes to the same file so Vite sees each one.
+// Its watcher (chokidar) drops a `change` event within 50ms of the previous
+// one for the same path, so a fast edit-then-reset could lose the reset.
+// https://github.com/paulmillr/chokidar/blob/7c50e25d10a497ce4409f6e52eb630f0d7647b97/index.js#L616
+const WRITE_INTERVAL_MS = 100
+const lastWriteTimes = new Map<string, number>()
+
+async function writeWatchedFile(filepath: string, content: string) {
+  const wait =
+    (lastWriteTimes.get(filepath) ?? 0) + WRITE_INTERVAL_MS - Date.now()
+  if (wait > 0) {
+    await new Promise((resolve) => setTimeout(resolve, wait))
+  }
+  fs.writeFileSync(filepath, content)
+  lastWriteTimes.set(filepath, Date.now())
+}
+
 export function useCreateEditor(cwd: string) {
   const originalFiles: Record<string, string> = {}
 
   test.afterAll(async () => {
     for (const [filepath, content] of Object.entries(originalFiles)) {
-      fs.writeFileSync(filepath, content)
+      await writeWatchedFile(filepath, content)
     }
   })
 
@@ -175,17 +190,17 @@ export function useCreateEditor(cwd: string) {
     let current = init
     return {
       read: () => current,
-      edit(editFn: (data: string) => string): void {
+      async edit(editFn: (data: string) => string): Promise<void> {
         const next = editFn(current)
         assert(next !== current, 'Edit function did not change the content')
         current = next
-        fs.writeFileSync(filepath, next)
+        await writeWatchedFile(filepath, next)
       },
-      reset(): void {
-        fs.writeFileSync(filepath, originalFiles[filepath]!)
+      async reset(): Promise<void> {
+        await writeWatchedFile(filepath, originalFiles[filepath]!)
       },
-      resave(): void {
-        fs.writeFileSync(filepath, current)
+      async resave(): Promise<void> {
+        await writeWatchedFile(filepath, current)
       },
     }
   }
@@ -198,6 +213,10 @@ export async function setupIsolatedFixture(options: {
   dest: string
   overrides?: Record<string, string>
 }) {
+  // Allow 60s for the calling `beforeAll` hook, because `pnpm i` hits the
+  // network and can exceed the default 30s on macOS runners.
+  test.setTimeout(60_000)
+
   // copy fixture
   fs.rmSync(options.dest, { recursive: true, force: true })
   fs.cpSync(options.src, options.dest, {
@@ -205,25 +224,45 @@ export async function setupIsolatedFixture(options: {
     filter: (src) => !src.includes('node_modules'),
   })
 
-  // extract workspace overrides
   const rootDir = path.join(import.meta.dirname, '..', '..', '..')
-  const { stdout: overridesJson } = await x(
-    'pnpm',
-    ['config', 'get', 'overrides', '--json', '--location', 'project'],
-    { throwOnError: true, nodeOptions: { cwd: rootDir } },
+  // The fixture runs outside the monorepo to emulate a consumer install, so
+  // copy the install settings it would otherwise lose at the workspace boundary.
+  const rootPackageJson = readJsonFile<{ packageManager?: string }>(
+    path.join(rootDir, 'package.json'),
   )
-  const workspaceOverrides: Record<string, string> = JSON.parse(
-    overridesJson || '{}',
+  editJsonFile<Record<string, unknown>>(
+    path.join(options.dest, 'package.json'),
+    (fixturePackageJson) => {
+      fixturePackageJson.packageManager = rootPackageJson.packageManager
+    },
   )
+
+  // extract workspace config
+  const rootOverrides = await getPnpmProjectConfig<Record<string, string>>({
+    cwd: rootDir,
+    name: 'overrides',
+    fallback: {},
+  })
+  const rootOnlyBuiltDependencies = await getPnpmProjectConfig<string[]>({
+    cwd: rootDir,
+    name: 'onlyBuiltDependencies',
+    fallback: [],
+  })
   const overrides: Record<string, string> = {
     '@vitejs/plugin-rsc': `file:${path.join(rootDir, 'packages/plugin-rsc')}`,
     '@vitejs/plugin-react': `file:${path.join(rootDir, 'packages/plugin-react')}`,
-    ...workspaceOverrides,
+    ...rootOverrides,
     ...options.overrides,
   }
-  const tempWorkspaceYaml = `overrides:\n${Object.entries(overrides)
-    .map(([k, v]) => `  ${JSON.stringify(k)}: ${JSON.stringify(v)}`)
-    .join('\n')}\n`
+  const tempWorkspaceYaml = [
+    'overrides:',
+    ...Object.entries(overrides).map(
+      ([name, value]) => `  ${JSON.stringify(name)}: ${JSON.stringify(value)}`,
+    ),
+    'onlyBuiltDependencies:',
+    ...rootOnlyBuiltDependencies.map((name) => `  - ${JSON.stringify(name)}`),
+    '',
+  ].join('\n')
   fs.writeFileSync(
     path.join(options.dest, 'pnpm-workspace.yaml'),
     tempWorkspaceYaml,
@@ -234,13 +273,36 @@ export async function setupIsolatedFixture(options: {
     throwOnError: true,
     nodeOptions: {
       cwd: options.dest,
-      stdio: [
-        'ignore',
-        process.env.TEST_DEBUG ? 'inherit' : 'ignore',
-        'inherit',
-      ],
+      stdio: ['ignore', 'inherit', 'inherit'],
     },
   })
+}
+
+function readJsonFile<T>(filepath: string): T {
+  return JSON.parse(fs.readFileSync(filepath, 'utf-8'))
+}
+
+function writeJsonFile(filepath: string, value: unknown): void {
+  fs.writeFileSync(filepath, `${JSON.stringify(value, null, 2)}\n`)
+}
+
+function editJsonFile<T>(filepath: string, edit: (value: T) => void): void {
+  const value = readJsonFile<T>(filepath)
+  edit(value)
+  writeJsonFile(filepath, value)
+}
+
+async function getPnpmProjectConfig<T>(options: {
+  cwd: string
+  name: string
+  fallback: T
+}): Promise<T> {
+  const { stdout } = await x(
+    'pnpm',
+    ['config', 'get', options.name, '--json', '--location', 'project'],
+    { throwOnError: true, nodeOptions: { cwd: options.cwd } },
+  )
+  return stdout ? JSON.parse(stdout) : options.fallback
 }
 
 // inspired by

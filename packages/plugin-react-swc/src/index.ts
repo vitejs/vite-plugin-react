@@ -28,6 +28,11 @@ type Options = {
    */
   jsxImportSource?: string
   /**
+   * Enable the React Compiler.
+   * @default false
+   */
+  compiler?: boolean
+  /**
    * Enable TypeScript decorators. Requires experimentalDecorators in tsconfig.
    * @default false
    */
@@ -82,6 +87,7 @@ const react = (_options?: Options): Plugin[] => {
   const options = {
     jsxImportSource: _options?.jsxImportSource ?? 'react',
     tsDecorators: _options?.tsDecorators,
+    compiler: _options?.compiler,
     plugins: _options?.plugins
       ? _options?.plugins.map((el): typeof el => [resolve(el[0]), el[1]])
       : undefined,
@@ -98,6 +104,13 @@ const react = (_options?: Options): Plugin[] => {
       name: 'vite:react-swc:resolve-runtime',
       apply: 'serve',
       enforce: 'pre', // Run before Vite default resolve to avoid syscalls
+      buildStart() {
+        // `/@react-refresh` is not a file and has no `\0` prefix, so
+        // `server.fs.strict: 'extended'` denies it unless it is registered.
+        if (this.environment?.mode === 'dev') {
+          this.environment.addSafeModule?.(runtimePublicPath)
+        }
+      },
       resolveId: {
         filter: { id: exactRegex(runtimePublicPath) },
         handler: (id) => (id === runtimePublicPath ? id : undefined),
@@ -107,7 +120,7 @@ const react = (_options?: Options): Plugin[] => {
         handler: (id) =>
           id === runtimePublicPath
             ? readFileSync(
-                // eslint-disable-next-line n/no-unsupported-features/node-builtins -- import.meta.dirname is stable in the newer versions and the API has not changed
+                // oxlint-disable-next-line n/no-unsupported-features/node-builtins -- import.meta.dirname is stable in the newer versions and the API has not changed
                 join(import.meta.dirname, 'refresh-runtime.js'),
                 'utf-8',
               ).replace(
@@ -232,7 +245,9 @@ const react = (_options?: Options): Plugin[] => {
         return { code: newCode ?? result.output.code, map: result.output.map }
       },
     },
-    options.plugins || options.useAtYourOwnRisk_mutateSwcOptions
+    options.plugins ||
+    options.useAtYourOwnRisk_mutateSwcOptions ||
+    options.compiler
       ? {
           name: 'vite:react-swc',
           apply: 'build',
@@ -335,6 +350,7 @@ const transformWithOptions = async (
         transform: {
           useDefineForClassFields: true,
           react: reactConfig,
+          reactCompiler: options.compiler,
         },
       },
     }
