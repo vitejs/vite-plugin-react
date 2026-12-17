@@ -11,3 +11,4 @@ test-results
 .debug
 .vite-inspect
 .claude
+!src/plugins/fixtures/cjs-default-import/node_modules
