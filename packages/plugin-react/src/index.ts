@@ -22,6 +22,12 @@ const refreshRuntimePath = join(_dirname, 'refresh-runtime.js')
 
 interface ReactCompilerPluginOptions extends ReactCompilerOptions {
   /**
+   * Enable the React Compiler SSR transform in server environments.
+   * @default false
+   * @experimental
+   */
+  experimentalSsrTransform?: boolean
+  /**
    * Log recoverable React Compiler diagnostics through Vite.
    * Fatal diagnostics are always logged and fail the transform.
    * @default false
@@ -322,7 +328,11 @@ function viteReact(opts: Options = {}): Plugin[] {
 }
 
 function createReactCompilerPlugin(
-  { logDiagnostics, ...reactCompilerOptions }: ReactCompilerPluginOptions,
+  {
+    experimentalSsrTransform = false,
+    logDiagnostics,
+    ...reactCompilerOptions
+  }: ReactCompilerPluginOptions,
   include: NonNullable<Options['include']>,
   exclude: NonNullable<Options['exclude']>,
   reactOptions: Pick<
@@ -396,9 +406,10 @@ function createReactCompilerPlugin(
               code.includes(jsxImportDevRuntime))
 
         const shouldCompile =
-          reactCompilerOptions.compilationMode === 'annotation'
+          (isClient || experimentalSsrTransform) &&
+          (reactCompilerOptions.compilationMode === 'annotation'
             ? /['"]use memo['"]/.test(code)
-            : defaultCodeFilter.test(code)
+            : defaultCodeFilter.test(code))
         // The config hook is not called when the plugin is used with Rolldown directly.
         const { transform } =
           compiler ?? (await loadCompiler((message) => this.error(message)))

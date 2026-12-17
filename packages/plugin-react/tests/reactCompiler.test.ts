@@ -89,26 +89,34 @@ describe('compiler option', () => {
     })
   })
 
-  test('uses the SSR transform for server environments', async () => {
-    const output = await transformWithBuildConfig(
-      {},
-      {
-        build: { sourcemap: false },
-        environments: { ssr: {} },
-      },
-      'ssr',
-      /* jsx */ `import { useState } from 'react';
+  test('opts in to the SSR transform for server environments', async () => {
+    const config = { environments: { ssr: {} } }
+    const code = /* jsx */ `import { useState } from 'react';
 
 export function App({ name }) {
   const [count] = useState(0);
   return <div>{name}{count}</div>
-}`,
+}`
+    const defaultOutput = await transformWithBuildConfig(
+      {},
+      config,
+      'ssr',
+      code,
+    )
+    const ssrOutput = await transformWithBuildConfig(
+      { experimentalSsrTransform: true },
+      config,
+      'ssr',
+      code,
     )
 
-    expect(output.code).toMatch(/react\/jsx(?:-dev)?-runtime/)
-    expect(output.code).not.toContain('react/compiler-runtime')
-    expect(output.code).toContain('const count = 0')
-    expect(output.code).not.toContain('useState')
+    expect(defaultOutput.code).toMatch(/react\/jsx(?:-dev)?-runtime/)
+    expect(defaultOutput.code).not.toContain('react/compiler-runtime')
+    expect(defaultOutput.code).toContain('useState(0)')
+    expect(ssrOutput.code).toMatch(/react\/jsx(?:-dev)?-runtime/)
+    expect(ssrOutput.code).not.toContain('react/compiler-runtime')
+    expect(ssrOutput.code).toContain('const count = 0')
+    expect(ssrOutput.code).not.toContain('useState')
   })
 
   test('uses the Vite build sourcemap setting', async () => {
