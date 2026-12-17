@@ -57,6 +57,17 @@ describe(transformCjsToEsm, () => {
         },
         "depPrimitive": "[ok]",
         "dualLib": "ok",
+        "requireEsm": {
+          "hoisted": "default",
+          "liveNamed": "updated",
+          "markerFalse": false,
+          "sameView": true,
+          "topLevel": "default",
+        },
+        "requireEsmCycle": {
+          "late": "late",
+          "same": true,
+        },
         "testExternalFalsyPrimitive": {
           "ok": true,
         },

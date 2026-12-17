@@ -18,12 +18,40 @@ import { buildScopeTree } from './scope'
 //    see [getESMFacade](https://github.com/nodejs/node/blob/f200685d9930404d610a52d9e06513bf0a821ed4/lib/internal/bootstrap/realm.js#L347-L360)
 //
 // This ensures we don't incorrectly unwrap .default on genuine ESM modules
+//
+// Like Node's require(esm), an evaluated (sealed) inlined ESM namespace with a
+// default export gets `__esModule: true` through a view shared by all callers.
+// https://nodejs.org/api/modules.html#loading-ecmascript-modules-using-require
 function __cjs_interop__(m: any) {
-  return m.__cjs_module_runner_transform ||
+  const result =
+    m.__cjs_module_runner_transform ||
     ('default' in m &&
       Object.keys(m).every((k) => k === 'default' || m[k] === m.default[k]))
-    ? m.default
-    : m
+      ? m.default
+      : m
+  if (
+    result !== m ||
+    '__esModule' in m ||
+    !Object.getOwnPropertyDescriptor(m, 'default')?.get
+  ) {
+    return result
+  }
+  const views = ((globalThis as any).__vite_rsc_cjs_require_esm__ ??=
+    new WeakMap())
+  if (!views.has(m)) {
+    views.set(
+      m,
+      Object.isSealed(m)
+        ? Object.seal(
+            Object.create(null, {
+              ...Object.getOwnPropertyDescriptors(m),
+              __esModule: { value: true, enumerable: true },
+            }),
+          )
+        : m,
+    )
+  }
+  return views.get(m)
 }
 
 const CJS_INTEROP_HELPER = __cjs_interop__.toString().replace(/\n\s*/g, '')
