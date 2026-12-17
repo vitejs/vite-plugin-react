@@ -560,6 +560,11 @@ This module provides Vite-integrated RSC runtime APIs based on
 - `createTemporaryReferenceSet`: Creates a temporary reference set shared by deserialization and reply serialization
 - `setResourceOptionsCallback` (see [below](#vite-specific-extension-setresourceoptionscallback-experimental))
 
+Pass `{ nonce }` to `createFromReadableStream` to apply the document's CSP nonce
+to client reference module preloads during SSR. The Node SSR entry also supports
+this option in `createFromNodeStream`. If the nonce is omitted, the SSR resource
+options callback can still supply it.
+
 #### Vite-specific extension: `setResourceOptionsCallback` (experimental)
 
 > [!NOTE]
@@ -573,7 +578,7 @@ function setResourceOptionsCallback(
 ): void
 ```
 
-`@vitejs/plugin-rsc/rsc/server` and `@vitejs/plugin-rsc/ssr` both export it with the same signature. The `rsc` and `ssr` environments are separate module graphs, so register it in each:
+`@vitejs/plugin-rsc/rsc/server` and `@vitejs/plugin-rsc/ssr` both export it with the same signature. The `rsc` and `ssr` environments are separate module graphs, so each callback only affects its own environment:
 
 | Environment | Exported from                   | Links it covers                                                                                                                       |
 | ----------- | ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
@@ -710,7 +715,9 @@ During SSR, the plugin emits client references' `<link rel="modulepreload">` and
 ```tsx
 let payload: Promise<RscPayload> | undefined
 function SsrRoot() {
-  payload ??= createFromReadableStream<RscPayload>(rscStream)
+  payload ??= createFromReadableStream<RscPayload>(rscStream, {
+    nonce: options.nonce,
+  })
   return React.use(payload).root
 }
 
