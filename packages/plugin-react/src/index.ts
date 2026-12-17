@@ -414,7 +414,8 @@ function createReactCompilerPlugin(
             ? false
             : {
                 ...reactCompilerOptions,
-                reportDiagnostics: logDiagnostics,
+                reportDiagnostics:
+                  logDiagnostics || reactCompilerOptions.reportDiagnostics,
                 outputMode: isClient ? 'client' : 'ssr',
               },
           sourcemap: this.environment
