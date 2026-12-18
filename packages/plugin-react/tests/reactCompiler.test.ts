@@ -1,13 +1,216 @@
 import path from 'node:path'
+import * as oxcReact from 'oxc-transform-react'
 import { type Plugin, rolldown } from 'rolldown'
-import { BuildEnvironment, type InlineConfig, resolveConfig } from 'vite'
-import { describe, expect, test } from 'vitest'
+import {
+  BuildEnvironment,
+  type InlineConfig,
+  build,
+  resolveConfig,
+  transformWithOxc,
+} from 'vite'
+import { describe, expect, test, vi } from 'vitest'
 import pluginReact, {
   type Options,
   type ReactCompilerOptions,
 } from '../src/index.ts'
 
+vi.mock('oxc-transform-react', async (importOriginal) => {
+  const original = await importOriginal<typeof import('oxc-transform-react')>()
+  return { ...original, transform: vi.fn(original.transform) }
+})
+
 describe('compiler option', () => {
+  test.each(['ssr', 'client'])(
+    'skips idle non-JSX modules in %s',
+    async (environment) => {
+      for (const [id, code] of [
+        ['/entry.js?query', 'export const value = 1'],
+        ['/entry.mjs?query', 'export const value = 2'],
+        ['/entry.ts?query', 'export enum Value { One = 1 }'],
+        ['/entry.mts?query', 'export const value: number = 1'],
+      ]) {
+        vi.mocked(oxcReact.transform).mockClear()
+        const output = await transformWithBuildConfig(
+          { compilationMode: 'annotation' },
+          { environments: { ssr: {} } },
+          environment,
+          code,
+          undefined,
+          id,
+        )
+        expect(output).toBeNull()
+        expect(oxcReact.transform).not.toHaveBeenCalled()
+        const fallback = await transformWithOxc(code, id.split('?')[0])
+        const native = await oxcReact.transform(id.split('?')[0], code, {
+          jsx: {},
+          reactCompiler: false,
+        })
+        const run = (value: string) =>
+          import(`data:text/javascript,${encodeURIComponent(value)}`)
+        expect({ ...(await run(fallback.code)) }).toEqual({
+          ...(await run(native.code)),
+        })
+      }
+    },
+  )
+
+  test.each([
+    {
+      plugins: [
+        {
+          name: 'disable-oxc',
+          enforce: 'post',
+          config: () => ({ oxc: false }),
+        },
+      ],
+    },
+    { oxc: { exclude: /\.ts$/ } },
+    { oxc: { include: /\.tsx$/ } },
+  ] satisfies InlineConfig[])(
+    'keeps the native transform for $oxc',
+    async (config) => {
+      vi.mocked(oxcReact.transform).mockClear()
+      const output = await transformWithBuildConfig(
+        {},
+        { ...config, environments: { ssr: {} } },
+        'ssr',
+        'export enum Value { One = 1 }',
+        undefined,
+        '/entry.ts?query',
+      )
+      expect(output?.code).not.toContain('enum Value')
+      expect(oxcReact.transform).toHaveBeenCalledOnce()
+    },
+  )
+
+  test('keeps native JSX, compiler, and refresh transforms', async () => {
+    for (const [compiler, code, id, command, refresh, compile] of [
+      [
+        { compilationMode: 'annotation' },
+        'export const element = <div />',
+        '/entry.tsx?query',
+        'build',
+        false,
+        false,
+      ],
+      [
+        { compilationMode: 'annotation' },
+        `export function App() { 'use memo'; return 1 }`,
+        '/entry.js?query',
+        'build',
+        false,
+        true,
+      ],
+      [
+        { compilationMode: 'annotation' },
+        `import 'react/jsx-runtime'; export const value = 1`,
+        '/entry.js?query',
+        'serve',
+        true,
+        false,
+      ],
+    ] as const) {
+      vi.mocked(oxcReact.transform).mockClear()
+      const output = await transformWithBuildConfig(
+        compiler,
+        { build: { sourcemap: true } },
+        'client',
+        code,
+        undefined,
+        id,
+        command,
+      )
+      expect(output?.code).toBeTruthy()
+      expect(output?.map).toBeTruthy()
+      expect(oxcReact.transform).toHaveBeenCalledOnce()
+      expect(vi.mocked(oxcReact.transform).mock.calls[0][2]).toMatchObject({
+        jsx: { refresh },
+        reactCompiler: compile ? { compilationMode: 'annotation' } : false,
+      })
+    }
+  })
+
+  test('keeps the native transform with direct Rolldown', async () => {
+    vi.mocked(oxcReact.transform).mockClear()
+    const output = await bundle(
+      { compiler: { compilationMode: 'annotation' } },
+      'export enum Value { One = 1 }',
+      '/entry.ts',
+    )
+    expect(output.code).not.toContain('enum Value')
+    expect(output.map).toBeTruthy()
+    expect(
+      vi
+        .mocked(oxcReact.transform)
+        .mock.calls.filter(([id]) => id === '/entry.ts'),
+    ).toHaveLength(1)
+  })
+
+  test('Vite lowers skipped TypeScript and creates a source map', async () => {
+    const config = await resolveConfig(
+      {
+        configFile: false,
+        logLevel: 'silent',
+        build: { sourcemap: true },
+        environments: { ssr: {} },
+        plugins: [pluginReact({ compiler: true })],
+      },
+      'build',
+      'production',
+      'production',
+    )
+    const plugin = config.plugins.find((plugin) => plugin.name === 'vite:oxc')!
+    const handler =
+      typeof plugin.transform === 'function'
+        ? plugin.transform
+        : plugin.transform?.handler
+    if (!handler) throw new Error('Missing transform hook')
+    const result = await handler.call(
+      { environment: new BuildEnvironment('ssr', config) } as any,
+      'export enum Value { One = 1 }',
+      '/entry.ts?query',
+    )
+    expect(result && typeof result === 'object' && result.code).not.toContain(
+      'enum Value',
+    )
+    expect(result && typeof result === 'object' && result.map).toBeTruthy()
+  })
+
+  test.each([
+    [{}, 0],
+    [{ include: /.*/, exclude: /\.ts$/ }, 1],
+  ])(
+    'handles query-bearing TypeScript in Vite builds with %o',
+    async (oxc, calls) => {
+      vi.mocked(oxcReact.transform).mockClear()
+      const id = '/entry.ts?query'
+      const result = await build({
+        configFile: false,
+        logLevel: 'silent',
+        oxc,
+        plugins: [
+          virtualFilePlugin(id, 'export enum Value { One = 1 }'),
+          pluginReact({ compiler: true }),
+        ],
+        build: {
+          ssr: true,
+          write: false,
+          minify: false,
+          sourcemap: true,
+          rolldownOptions: { input: id },
+        },
+      })
+      const output = Array.isArray(result) ? result[0].output : result.output
+      expect(output[0].code).not.toContain('enum Value')
+      expect(output[0].map).toBeTruthy()
+      expect(
+        vi
+          .mocked(oxcReact.transform)
+          .mock.calls.filter(([filename]) => filename === '/entry.ts'),
+      ).toHaveLength(calls)
+    },
+  )
+
   test('compiles React components', async () => {
     const output = await bundle(
       { compiler: true },
@@ -171,17 +374,19 @@ async function transformWithBuildConfig(
   environmentName = 'client',
   code: string = `export function App({ name }) { return <div>{name}</div> }`,
   onWarn?: (message: unknown) => void,
+  id = '/entry.tsx',
+  command: 'serve' | 'build' = 'build',
 ) {
   const config = await resolveConfig(
     {
       ...inlineConfig,
       configFile: false,
       logLevel: 'silent',
-      plugins: [pluginReact({ compiler })],
+      plugins: [pluginReact({ compiler }), ...(inlineConfig.plugins ?? [])],
     },
-    'build',
-    'production',
-    'production',
+    command,
+    command === 'serve' ? 'development' : 'production',
+    command === 'serve' ? 'development' : 'production',
   )
   const plugin = config.plugins.find(
     (plugin) => plugin.name === 'vite:react-compiler',
@@ -199,10 +404,10 @@ async function transformWithBuildConfig(
   if (typeof plugin.transform !== 'object') {
     throw new Error('Missing transform hook')
   }
-  return plugin.transform.handler.call(context as any, code, '/entry.tsx') as {
+  return plugin.transform.handler.call(context as any, code, id) as {
     code: string
     map: Record<string, unknown> | undefined
-  }
+  } | null
 }
 
 async function getViteReactConfig(
@@ -222,8 +427,7 @@ async function getViteReactConfig(
   )
 }
 
-async function bundle(options: Options, code: string) {
-  const entry = '/entry.tsx'
+async function bundle(options: Options, code: string, entry = '/entry.tsx') {
   const build = await rolldown({
     input: entry,
     plugins: [virtualFilePlugin(entry, code), pluginReact(options)],
