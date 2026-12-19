@@ -89,6 +89,41 @@ describe('compiler option', () => {
     })
   })
 
+  test.each([
+    { filters: { refreshInclude: /App\.tsx$/ }, expected: [true, true] },
+    { filters: { refreshExclude: '**/App.tsx' }, expected: [false, false] },
+    { filters: { refreshInclude: /App\.tsx\?view$/ }, expected: [false, true] },
+  ])(
+    'matches refresh filters on queried IDs: $filters',
+    async ({ filters, expected }) => {
+      const config = await resolveConfig(
+        {
+          configFile: false,
+          logLevel: 'silent',
+          plugins: [pluginReact({ compiler: true, ...filters })],
+        },
+        'serve',
+      )
+      const plugin = config.plugins.find(
+        (p) => p.name === 'vite:react-compiler',
+      )!
+      if (typeof plugin.transform !== 'object')
+        throw new Error('Missing transform hook')
+      const results = []
+      for (const id of ['/App.tsx', '/App.tsx?view']) {
+        const result = (await plugin.transform.handler.call(
+          {
+            environment: { config: { consumer: 'client', command: 'serve' } },
+          } as any,
+          'export function App() { return <div /> }',
+          id,
+        )) as { code: string }
+        results.push(result.code.includes('$RefreshReg$'))
+      }
+      expect(results).toEqual(expected)
+    },
+  )
+
   test('uses the native JSX transform for server environments', async () => {
     const output = await transformWithBuildConfig(
       {},

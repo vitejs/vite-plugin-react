@@ -342,7 +342,12 @@ function createReactCompilerPlugin(
   const jsxImportDevRuntime = `${jsxImportSource}/jsx-dev-runtime`
   const jsxRefreshFilter =
     reactOptions.refreshInclude || reactOptions.refreshExclude
-      ? createFilter(reactOptions.refreshInclude, reactOptions.refreshExclude)
+      ? createFilter(
+          reactOptions.refreshInclude &&
+            makeIdFiltersToMatchWithQuery(reactOptions.refreshInclude),
+          reactOptions.refreshExclude &&
+            makeIdFiltersToMatchWithQuery(reactOptions.refreshExclude),
+        )
       : undefined
 
   const loadCompiler = async (
