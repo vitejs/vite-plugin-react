@@ -14,7 +14,7 @@ test.describe(() => {
         return { relative: true }
       }
       return {
-        runtime: `__dynamicBase + ${JSON.stringify(filename)}`,
+        runtime: `${meta.ssr ? '$$dynamicBase' : '__dynamicBase'} + ${JSON.stringify(filename)}`,
       }
     }
     await setupInlineFixture({
@@ -41,7 +41,7 @@ test.describe(() => {
                 name: 'custom-server',
                 config(_config, env) {
                   if (env.isPreview) {
-                    globalThis.__dynamicBase = '/custom-server/';
+                    globalThis.$$dynamicBase = globalThis.__dynamicBase = '/custom-server/';
                   }
                 },
                 configurePreviewServer(server) {
@@ -109,10 +109,10 @@ test.describe(() => {
         'utf-8',
       )
       expect(manifestFileContent).toContain(
-        `__dynamicBase + "assets/entry.rsc-`,
+        `$$dynamicBase + "assets/entry.rsc-`,
       )
       expect(manifestFileContent).toMatch(
-        /"clientEntryUrl": __dynamicBase \+ "assets\/index-[\w-]+\.js"/,
+        /"clientEntryUrl": \$\$dynamicBase \+ "assets\/index-[\w-]+\.js"/,
       )
     })
   })
