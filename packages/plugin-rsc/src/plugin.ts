@@ -13,6 +13,7 @@ import * as vite from 'vite'
 import {
   type BuilderOptions,
   type DevEnvironment,
+  type ESTree,
   type EnvironmentModuleNode,
   type Plugin,
   type ResolvedConfig,
@@ -80,6 +81,7 @@ import {
   findDirectives,
   type TransformExpandExportAllContext,
 } from './transforms'
+import { scanModuleExports } from './transforms/module-export-scan'
 import { generateEncryptionKey, toBase64 } from './utils/encryption-utils'
 import { createRpcServer } from './utils/rpc'
 
@@ -406,6 +408,7 @@ export function vitePluginRscMinimal(
     },
     ...vitePluginRscCore(),
     ...vitePluginUseClient(rscPluginOptions, manager),
+    vitePluginUseServerComponentCss(rscPluginOptions),
     ...vitePluginUseServer(rscPluginOptions, manager),
     ...vitePluginDefineEncryptionKey(rscPluginOptions),
     {
@@ -2442,6 +2445,132 @@ function collectAssetDepsInner(
 //
 // css support
 //
+
+function vitePluginUseServerComponentCss({
+  environment,
+  rscCssTransform,
+}: RscPluginOptions): Plugin {
+  return {
+    name: 'rsc:use-server-component-css',
+    transform: {
+      filter: { code: 'use server' },
+      async handler(code, id) {
+        if (
+          this.environment.name !== (environment?.rsc ?? 'rsc') ||
+          rscCssTransform === false
+        )
+          return
+
+        const { filename } = parseIdQuery(id)
+        if (
+          !/\.[tj]sx?$/.test(filename) ||
+          rscCssTransform?.filter?.(filename) === false ||
+          !esModuleLexer
+            .parse(code)[0]
+            .some(
+              (entry) =>
+                entry.type === 'static' &&
+                entry.specifier &&
+                isCSSRequest(entry.specifier),
+            )
+        )
+          return
+
+        const ast = await parseAstAsync(code)
+        if (!hasDirective(ast.body, 'use server')) return
+
+        type SourceFunction = ESTree.Function | ESTree.ArrowFunctionExpression
+        const bindings = new Map<string, SourceFunction>()
+        function isAsyncFunction(node: unknown): node is SourceFunction {
+          if (!node || typeof node !== 'object' || !('type' in node))
+            return false
+          return (
+            (node.type === 'FunctionDeclaration' ||
+              node.type === 'FunctionExpression' ||
+              node.type === 'ArrowFunctionExpression') &&
+            (node as SourceFunction).async &&
+            !('generator' in node && node.generator)
+          )
+        }
+
+        for (const node of ast.body) {
+          const declaration =
+            node.type === 'ExportNamedDeclaration' ? node.declaration : node
+          if (
+            declaration?.type === 'FunctionDeclaration' &&
+            declaration.id &&
+            isAsyncFunction(declaration)
+          ) {
+            bindings.set(declaration.id.name, declaration)
+          } else if (declaration?.type === 'VariableDeclaration') {
+            for (const { id, init } of declaration.declarations) {
+              if (id.type === 'Identifier' && isAsyncFunction(init))
+                bindings.set(id.name, init)
+            }
+          }
+        }
+
+        const functions = new Set<SourceFunction>()
+        function add(name: string, node?: unknown) {
+          if (!/^[A-Z]/.test(name)) return
+          const fn = isAsyncFunction(node) ? node : bindings.get(name)
+          if (fn) functions.add(fn)
+        }
+
+        for (const group of scanModuleExports(ast)) {
+          if (group.type === 'default') {
+            const name =
+              group.localName ?? group.meta.defaultExportIdentifierName
+            if (name) add(name, group.node.declaration)
+          } else if (group.type === 'declaration') {
+            add(group.export.localName, group.declaration)
+          } else if (group.type === 'variable-declaration') {
+            for (const { node, exports } of group.declarators) {
+              for (const entry of exports) add(entry.localName, node.init)
+            }
+          } else if (group.type === 'specifiers' && !group.node.source) {
+            for (const entry of group.exports) add(entry.localName)
+          }
+        }
+        if (!functions.size) return
+
+        // Attach resources to the result rather than wrapping the export after
+        // registration, which would replace the callable server reference.
+        const output = new MagicString(code)
+        for (const { body } of functions) {
+          if (!body) continue
+          if (body.type === 'BlockStatement') {
+            output.appendLeft(
+              body.start + 1,
+              'return __vite_rsc_server_component_css__((async () => {',
+            )
+            output.appendLeft(body.end - 1, '})());')
+          } else {
+            output.prependLeft(
+              body.start,
+              '__vite_rsc_server_component_css__((',
+            )
+            output.appendLeft(body.end, '))')
+          }
+        }
+        output.append(`
+import __vite_rsc_react__ from "react";
+async function __vite_rsc_server_component_css__(value) {
+  const result = await value;
+  if (!__vite_rsc_react__.isValidElement(result)) return result;
+  return __vite_rsc_react__.createElement(
+    __vite_rsc_react__.Fragment, null, import.meta.viteRsc.loadCss(), result
+  );
+}
+`)
+        return {
+          code: output.toString(),
+          map: output.generateMap({ hires: 'boundary' }),
+        }
+      },
+    },
+  }
+}
 
 function vitePluginRscCss(
   rscCssOptions: Pick<
