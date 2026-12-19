@@ -13,6 +13,7 @@ import * as vite from 'vite'
 import {
   type BuilderOptions,
   type DevEnvironment,
+  type ESTree,
   type EnvironmentModuleNode,
   type Plugin,
   type ResolvedConfig,
@@ -80,6 +81,7 @@ import {
   findDirectives,
   type TransformExpandExportAllContext,
 } from './transforms'
+import { scanModuleExports } from './transforms/module-export-scan'
 import { generateEncryptionKey, toBase64 } from './utils/encryption-utils'
 import { createRpcServer } from './utils/rpc'
 
@@ -150,6 +152,7 @@ class RscPluginManager {
   }
 
   serverResourcesMetaMap: Record<string, { key: string }> = {}
+  serverComponentCssBoundaries: Set<string> = new Set()
   environmentImportMetaMap: Record<
     string, // sourceEnv
     Record<
@@ -406,6 +409,7 @@ export function vitePluginRscMinimal(
     },
     ...vitePluginRscCore(),
     ...vitePluginUseClient(rscPluginOptions, manager),
+    vitePluginUseServerComponentCss(rscPluginOptions, manager),
     ...vitePluginUseServer(rscPluginOptions, manager),
     ...vitePluginDefineEncryptionKey(rscPluginOptions),
     {
@@ -2443,6 +2447,170 @@ function collectAssetDepsInner(
 // css support
 //
 
+function vitePluginUseServerComponentCss(
+  { environment, rscCssTransform, cssLinkPrecedence }: RscPluginOptions,
+  manager: RscPluginManager,
+): Plugin {
+  return {
+    name: 'rsc:use-server-component-css',
+    transform: {
+      async handler(code, id) {
+        if (this.environment.name !== (environment?.rsc ?? 'rsc')) return
+        manager.serverComponentCssBoundaries.delete(id)
+        if (rscCssTransform === false || !code.includes('use server')) return
+
+        const { filename } = parseIdQuery(id)
+        if (
+          !/\.[tj]sx?$/.test(filename) ||
+          rscCssTransform?.filter?.(filename) === false
+        )
+          return
+        const cssImports = esModuleLexer
+          .parse(code)[0]
+          .filter(
+            (entry) =>
+              entry.type === 'static' &&
+              entry.specifier &&
+              isCSSRequest(entry.specifier),
+          )
+        if (!cssImports.length) return
+
+        const ast = await parseAstAsync(code)
+        if (!hasDirective(ast.body, 'use server')) return
+
+        type SourceFunction = ESTree.Function | ESTree.ArrowFunctionExpression
+        const bindings = new Map<string, SourceFunction>()
+        function isAsyncFunction(node: unknown): node is SourceFunction {
+          if (!node || typeof node !== 'object' || !('type' in node))
+            return false
+          return (
+            (node.type === 'FunctionDeclaration' ||
+              node.type === 'FunctionExpression' ||
+              node.type === 'ArrowFunctionExpression') &&
+            (node as SourceFunction).async &&
+            !('generator' in node && node.generator)
+          )
+        }
+
+        for (const node of ast.body) {
+          const declaration =
+            node.type === 'ExportNamedDeclaration' ? node.declaration : node
+          if (
+            declaration?.type === 'FunctionDeclaration' &&
+            declaration.id &&
+            isAsyncFunction(declaration)
+          ) {
+            bindings.set(declaration.id.name, declaration)
+          } else if (declaration?.type === 'VariableDeclaration') {
+            for (const { id, init } of declaration.declarations) {
+              if (id.type === 'Identifier' && isAsyncFunction(init))
+                bindings.set(id.name, init)
+            }
+          }
+        }
+
+        const functions = new Set<SourceFunction>()
+        function add(name: string, node?: unknown) {
+          if (!/^[A-Z]/.test(name)) return
+          const fn = isAsyncFunction(node) ? node : bindings.get(name)
+          if (fn) functions.add(fn)
+        }
+
+        for (const group of scanModuleExports(ast)) {
+          if (group.type === 'default') {
+            const name =
+              group.localName ?? group.meta.defaultExportIdentifierName
+            if (name) add(name, group.node.declaration)
+          } else if (group.type === 'declaration') {
+            add(group.export.localName, group.declaration)
+          } else if (group.type === 'variable-declaration') {
+            for (const { node, exports } of group.declarators) {
+              for (const entry of exports) add(entry.localName, node.init)
+            }
+          } else if (group.type === 'specifiers' && !group.node.source) {
+            for (const entry of group.exports) add(entry.localName)
+          }
+        }
+        if (!functions.size) return
+        manager.serverComponentCssBoundaries.add(id)
+
+        // Attach resources to the result rather than wrapping the export after
+        // registration, which would replace the callable server reference.
+        const output = new MagicString(code)
+        for (const { body } of functions) {
+          if (!body) continue
+          if (body.type === 'BlockStatement') {
+            output.appendLeft(
+              body.start + 1,
+              'return __vite_rsc_server_component_css__((async () => {',
+            )
+            output.appendLeft(body.end - 1, '})());')
+          } else {
+            output.prependLeft(
+              body.start,
+              '__vite_rsc_server_component_css__((',
+            )
+            output.appendLeft(body.end, '))')
+          }
+        }
+        // Plain side-effect styles can use Vite's processed stylesheet URLs in
+        // production. Keeping them outside the JS chunk's aggregate CSS means
+        // two components in one chunk no longer load each other's styles.
+        const splitStyles =
+          this.environment.mode === 'build' &&
+          this.environment.config.build.cssCodeSplit &&
+          !manager.config.experimental?.renderBuiltUrl &&
+          !['', './'].includes(manager.config.base) &&
+          cssImports.every(
+            ({ importStart, importEnd, specifier }) =>
+              specifier &&
+              !/[?#]|\.module\./.test(specifier) &&
+              /^import\s*['"]/.test(code.slice(importStart, importEnd)),
+          )
+        let resources = 'import.meta.viteRsc.loadCss()'
+        if (splitStyles) {
+          const names = cssImports.map(
+            ({ importStart, importEnd, specifier }, index) => {
+              const name = `__vite_rsc_server_component_stylesheet_${index}`
+              output.update(
+                importStart,
+                importEnd,
+                `import ${name} from ${JSON.stringify(specifier + '?url')}`,
+              )
+              return name
+            },
+          )
+          output.append(`
+import { getResourceOptionsCallbackInternal as __vite_rsc_get_resource_options_callback__ } from "${resolvePackage(`${PKG_NAME}/core/rsc`)}";
+`)
+          resources = `[${names.join(',')}].map((href) =>
+    __vite_rsc_react__.createElement('link', {
+      key: 'css:' + href, rel: 'stylesheet', crossOrigin: 'anonymous', href,
+      nonce: __vite_rsc_get_resource_options_callback__()?.()?.nonce,
+      ${cssLinkPrecedence === false ? '' : "precedence: 'vite-rsc/importer-resources',"}
+      'data-rsc-css-href': href,
+    })
+  )`
+        }
+        output.append(`
+import __vite_rsc_react__ from "react";
+async function __vite_rsc_server_component_css__(value) {
+  const result = await value;
+  if (!__vite_rsc_react__.isValidElement(result)) return result;
+  return __vite_rsc_react__.createElement(
+    __vite_rsc_react__.Fragment, null, ${resources}, result
+  );
+}
+`)
+        return {
+          code: output.toString(),
+          map: output.generateMap({ hires: 'boundary' }),
+        }
+      },
+    },
+  }
+}
+
 function vitePluginRscCss(
   rscCssOptions: Pick<
     RscPluginOptions,
@@ -2468,6 +2636,7 @@ function vitePluginRscCss(
       if (mod?.file) {
         visitedFiles.add(mod.file)
       }
+      if (id !== entryId && manager.serverComponentCssBoundaries.has(id)) return
       for (const next of mod?.importedModules ?? []) {
         if (next.id) {
           if (isCSSRequest(next.id)) {
