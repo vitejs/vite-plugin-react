@@ -480,7 +480,7 @@ function getBindVars(fn: Node, scopeTree: ScopeTree): BindVar[] {
     | { kind: 'bare' }
     | { kind: 'paths'; paths: BindPath[] }
 
-  const accessMap: Record<string, IdentifierAccess> = {}
+  const accessMap: Record<string, IdentifierAccess> = Object.create(null)
 
   for (const id of bindReferences) {
     const name = id.name

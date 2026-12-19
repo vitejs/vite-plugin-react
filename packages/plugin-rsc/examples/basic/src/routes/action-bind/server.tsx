@@ -99,7 +99,7 @@ export function TestServerActionBindAction() {
 let testServerActionBindMemberState = '[?]'
 
 export function TestServerActionBindMember() {
-  const x = {
+  const constructor = {
     y: {
       z: 1234,
     },
@@ -110,7 +110,9 @@ export function TestServerActionBindMember() {
     <form
       action={async () => {
         'use server'
-        testServerActionBindMemberState = JSON.stringify(x.y.z === 1234)
+        testServerActionBindMemberState = JSON.stringify(
+          constructor.y.z === 1234,
+        )
       }}
     >
       <button type="submit">test-server-action-bind-member</button>
