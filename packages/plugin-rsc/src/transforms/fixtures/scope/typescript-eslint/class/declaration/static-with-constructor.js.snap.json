@@ -20,6 +20,12 @@
       ]
     },
     {
+      "type": "StaticBlock",
+      "declarations": [],
+      "references": [],
+      "children": []
+    },
+    {
       "type": "FunctionExpression",
       "declarations": [],
       "references": [],
