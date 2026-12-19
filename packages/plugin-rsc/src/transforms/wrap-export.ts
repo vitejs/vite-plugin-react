@@ -6,6 +6,7 @@ import {
   type ModuleExportEntry,
   type ModuleExportMeta,
 } from './module-export-scan'
+import { getReexportSource } from './reexport-source'
 import { rejectNonAsyncFunction, validateNonAsyncFunction } from './utils'
 
 export type TransformWrapExportFilter = (
@@ -214,6 +215,7 @@ export function transformWrapExport(
       // const $$wrap_selected = __WRAP__(selected, 'renamed')
       // export { $$wrap_selected as renamed, skipped }
       const skippedExports: string[] = []
+      const source = getReexportSource(input, group.node)
       let selected = false
       for (const entry of group.exports) {
         tinyassert(entry.node.local.type === 'Identifier')
@@ -234,7 +236,6 @@ export function transformWrapExport(
         selected = true
 
         let binding = entry.localName
-        const source = group.node.source
         if (source) {
           // introduce local variable via renamed import
           // export { remote as action } from './dep'
@@ -242,8 +243,7 @@ export function transformWrapExport(
           // import { remote as $$import_remote } from './dep'
           binding = `$$import_${entry.localName}`
           appendedCode.push(
-            // TODO: Preserve import attributes from the original re-export.
-            `import { ${entry.localName} as ${binding} } from ${source.raw}`,
+            `import { ${entry.localName} as ${binding} } from ${source}`,
           )
         }
         emitWrappedBinding(binding, entry.exportName, entry.meta)
@@ -251,10 +251,8 @@ export function transformWrapExport(
       if (selected) {
         output.remove(group.node.start, group.node.end)
         if (skippedExports.length > 0) {
-          const source = group.node.source
-            ? ` from ${group.node.source.raw}`
-            : ''
-          appendedCode.push(`export { ${skippedExports.join(', ')} }${source}`)
+          const from = source ? ` from ${source}` : ''
+          appendedCode.push(`export { ${skippedExports.join(', ')} }${from}`)
         }
       }
     } else if (group.type === 'export-all') {

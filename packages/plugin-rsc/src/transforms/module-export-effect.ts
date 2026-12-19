@@ -3,6 +3,7 @@ import MagicString from 'magic-string'
 import type { ESTree } from 'vite'
 import { tinyassert } from '../utils/shared'
 import { scanModuleExports, type ModuleExportMeta } from './module-export-scan'
+import { getReexportSource } from './reexport-source'
 import { rejectNonAsyncFunction, validateNonAsyncFunction } from './utils'
 
 // TODO: Metadata, filtering, and returned reference contexts are currently
@@ -145,6 +146,7 @@ export function transformModuleExportEffect(
         )
       }
     } else if (group.type === 'specifiers') {
+      const source = getReexportSource(input, group.node)
       for (const entry of group.exports) {
         tinyassert(entry.node.local.type === 'Identifier')
         if (entry.node.exported.type !== 'Identifier') {
@@ -157,11 +159,10 @@ export function transformModuleExportEffect(
         if (!filter(exportName, meta)) continue
 
         let binding = entry.localName
-        if (group.node.source) {
+        if (source) {
           binding = `$$effect_import_${exportName}`
-          // TODO: Preserve import attributes from the original re-export.
           output.append(
-            `\nimport { ${entry.localName} as ${binding} } from ${group.node.source.raw};`,
+            `\nimport { ${entry.localName} as ${binding} } from ${source};`,
           )
         }
         output.append(`\n${generate({ binding, exportName, meta })}`)
