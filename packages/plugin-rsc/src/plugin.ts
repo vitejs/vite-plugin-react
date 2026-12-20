@@ -113,6 +113,20 @@ function resolvePackage(name: string) {
   return pathToFileURL(require.resolve(name)).href
 }
 
+// `renameSync` can't move across devices (EXDEV), e.g. when node_modules and
+// the output directory are on different drives or mounts.
+function moveDirSync(from: string, to: string) {
+  try {
+    fs.renameSync(from, to)
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== 'EXDEV') {
+      throw error
+    }
+    fs.cpSync(from, to, { recursive: true, verbatimSymlinks: true })
+    fs.rmSync(from, { recursive: true, force: true })
+  }
+}
+
 export type { RscPluginManager }
 
 /**
@@ -505,7 +519,7 @@ export default function vitePluginRsc(
         )
         fs.mkdirSync(stagingRoot, { recursive: true })
         stagingDir = fs.mkdtempSync(path.join(stagingRoot, 'rsc-'))
-        fs.renameSync(rscOutDir, path.join(stagingDir, 'rsc'))
+        moveDirSync(rscOutDir, path.join(stagingDir, 'rsc'))
       }
 
       manager.stabilize()
@@ -517,7 +531,7 @@ export default function vitePluginRsc(
       if (stagingDir) {
         fs.rmSync(rscOutDir, { recursive: true, force: true })
         fs.mkdirSync(path.dirname(rscOutDir), { recursive: true })
-        fs.renameSync(path.join(stagingDir, 'rsc'), rscOutDir)
+        moveDirSync(path.join(stagingDir, 'rsc'), rscOutDir)
       }
     } finally {
       if (stagingDir) {
@@ -1897,9 +1911,19 @@ function customOptimizerMetadataPlugin({
 }): Plugin[] {
   const MEATADATA_FILE = '_metadata-rsc.json'
 
-  type EsbuildPlugin = NonNullable<
-    NonNullable<ResolvedConfig['optimizeDeps']['esbuildOptions']>['plugins']
-  >[number]
+  // Only used on Vite 7, which depends on esbuild. Typed locally so that
+  // plugin-rsc doesn't need esbuild, an optional peer of Vite 8, for types.
+  type EsbuildPlugin = {
+    name: string
+    setup(build: {
+      initialOptions: { outdir?: string }
+      onEnd(
+        callback: (result: {
+          metafile?: { inputs: Record<string, unknown> }
+        }) => void,
+      ): void
+    }): void
+  }
 
   function optimizerPluginEsbuild(): EsbuildPlugin {
     return {

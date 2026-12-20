@@ -31,20 +31,20 @@
   },
   "devDependencies": {
     "@types/fs-extra": "^11.0.4",
-    "@types/node": "^24.19.4",
-    "@vitejs/release-scripts": "^1.10.0",
+    "@types/node": "^24.19.5",
+    "@vitejs/release-scripts": "^1.11.0",
     "eslint-plugin-n": "^18.6.0",
     "eslint-plugin-regexp": "^3.3.3",
     "fs-extra": "^11.4.1",
-    "globals": "^17.14.0",
-    "lint-staged": "^17.6.3",
-    "oxfmt": "^0.81.0",
-    "oxlint": "^1.96.0",
+    "globals": "^17.15.0",
+    "lint-staged": "^17.7.0",
+    "oxfmt": "^0.82.0",
+    "oxlint": "^1.97.0",
     "oxlint-tsgolint": "^7.0.2009",
-    "playwright-chromium": "^1.65.1",
+    "playwright-chromium": "^1.66.0",
     "simple-git-hooks": "^2.14.0",
     "typescript": "^7.0.2",
-    "vite": "^8.4.0",
+    "vite": "^8.4.2",
     "vite-plugin-inspect": "^12.1.0",
     "vitest": "^5.1.2"
   },
@@ -68,5 +68,5 @@
   "engines": {
     "node": "^20.19.0 || >=22.12.0"
   },
-  "packageManager": "pnpm@10.34.9"
+  "packageManager": "pnpm@10.34.10"
 }
