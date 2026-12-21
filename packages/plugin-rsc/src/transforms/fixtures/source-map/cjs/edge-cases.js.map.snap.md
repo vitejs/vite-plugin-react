@@ -3,7 +3,7 @@
 ```txt
 [unmapped] --> (0:0) "let __filename = \"/test.js\"; let __dirname = \"/\";\n"
 [unmapped] --> (1:0) "let exports = {}; const module = { exports };\n"
-[unmapped] --> (2:0) "function __cjs_interop__(m) {const result = m.__cjs_module_runner_transform || \"default\" in m && Object.keys(m).every((k) => k === \"default\" || m[k] === m.default[k]) ? m.default : m;if (result !== m || \"__esModule\" in m || !Object.getOwnPropertyDescriptor(m, \"default\")?.get) {return result;};const views = globalThis.__vite_rsc_cjs_require_esm__ ??= new WeakMap();if (!views.has(m)) {views.set(m, Object.isSealed(m) ? Object.seal(Object.create(null, {...Object.getOwnPropertyDescriptors(m),__esModule: {value: true,enumerable: true}})) : m);};return views.get(m);}\n"
+[unmapped] --> (2:0) "function __cjs_interop__(m) {if (m.__cjs_module_runner_transform) {return m.default;};if (\"default\" in m && Object.keys(m).every((k) => k === \"default\" || m[k] === m.default[k])) {return m.default;};if (!(\"__esModule\" in m) && Object.getOwnPropertyDescriptor(m, \"default\")?.get) {const views = globalThis.__vite_rsc_cjs_require_esm__ ??= new WeakMap();if (!views.has(m)) {views.set(m, Object.isSealed(m) ? Object.seal(Object.create(null, {...Object.getOwnPropertyDescriptors(m),__esModule: {value: true,enumerable: true}})) : m);};return views.get(m);};return m;}\n"
 [unmapped] --> (3:0) "const __cjs_to_esm_hoist_0 = __cjs_interop__(await import('te' + 'st'));\n"
 [unmapped] --> (4:0) "const __cjs_to_esm_hoist_1 = __cjs_interop__(await import('test'));\n"
 [unmapped] --> (5:0) "const __cjs_to_esm_hoist_2 = __cjs_interop__(await import('test'));\n"

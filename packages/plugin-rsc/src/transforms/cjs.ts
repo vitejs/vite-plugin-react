@@ -10,48 +10,54 @@ import { buildScopeTree } from './scope'
 // replacing require("xxx") into import("xxx") affects Vite's resolution.
 
 // Runtime helper to handle CJS/ESM interop when transforming require() to import()
-// Unwrap .default for modules
-// 1. if it was transformed by this plugin (marked with __cjs_module_runner_transform)
-// 2. if all named exports point to .default properties (common CJS pattern)
-//    this is particularly important for Node built-in modules consumptions;
-//    where the built-in modules are not transformed by this plugin but still follow the CJS export pattern
-//    see [getESMFacade](https://github.com/nodejs/node/blob/f200685d9930404d610a52d9e06513bf0a821ed4/lib/internal/bootstrap/realm.js#L347-L360)
+// 1. CJS transformed by this plugin (marked with __cjs_module_runner_transform):
+//    return its module.exports.
+// 2. .default is a CJS module.exports and all named exports point to its
+//    properties: return module.exports. This covers Node built-in modules and
+//    external CJS, which are not transformed by this plugin
+//    (see [getESMFacade](https://github.com/nodejs/node/blob/f200685d9930404d610a52d9e06513bf0a821ed4/lib/internal/bootstrap/realm.js#L347-L360)),
+//    ESM wrappers over CJS, and ESM with only a default export.
+// 3. Genuine ESM evaluated by the module runner, whose exports are getters:
+//    like Node's require(esm), add `__esModule: true`, so Babel's interop reads
+//    .default instead of wrapping the namespace again. Once evaluated (sealed),
+//    the namespace gets a view shared by all callers.
+//    https://nodejs.org/api/modules.html#loading-ecmascript-modules-using-require
+// Otherwise, return the namespace as is.
 //
-// This ensures we don't incorrectly unwrap .default on genuine ESM modules
-//
-// Like Node's require(esm), an evaluated (sealed) inlined ESM namespace with a
-// default export gets `__esModule: true` through a view shared by all callers.
-// https://nodejs.org/api/modules.html#loading-ecmascript-modules-using-require
+// The function body has no comments because its source is inlined with
+// newlines removed.
 function __cjs_interop__(m: any) {
-  const result =
-    m.__cjs_module_runner_transform ||
-    ('default' in m &&
-      Object.keys(m).every((k) => k === 'default' || m[k] === m.default[k]))
-      ? m.default
-      : m
+  if (m.__cjs_module_runner_transform) {
+    return m.default
+  }
   if (
-    result !== m ||
-    '__esModule' in m ||
-    !Object.getOwnPropertyDescriptor(m, 'default')?.get
+    'default' in m &&
+    Object.keys(m).every((k) => k === 'default' || m[k] === m.default[k])
   ) {
-    return result
+    return m.default
   }
-  const views = ((globalThis as any).__vite_rsc_cjs_require_esm__ ??=
-    new WeakMap())
-  if (!views.has(m)) {
-    views.set(
-      m,
-      Object.isSealed(m)
-        ? Object.seal(
-            Object.create(null, {
-              ...Object.getOwnPropertyDescriptors(m),
-              __esModule: { value: true, enumerable: true },
-            }),
-          )
-        : m,
-    )
+  if (
+    !('__esModule' in m) &&
+    Object.getOwnPropertyDescriptor(m, 'default')?.get
+  ) {
+    const views = ((globalThis as any).__vite_rsc_cjs_require_esm__ ??=
+      new WeakMap())
+    if (!views.has(m)) {
+      views.set(
+        m,
+        Object.isSealed(m)
+          ? Object.seal(
+              Object.create(null, {
+                ...Object.getOwnPropertyDescriptors(m),
+                __esModule: { value: true, enumerable: true },
+              }),
+            )
+          : m,
+      )
+    }
+    return views.get(m)
   }
-  return views.get(m)
+  return m
 }
 
 const CJS_INTEROP_HELPER = __cjs_interop__.toString().replace(/\n\s*/g, '')
