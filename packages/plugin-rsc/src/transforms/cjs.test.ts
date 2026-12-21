@@ -64,6 +64,10 @@ describe(transformCjsToEsm, () => {
           "sameView": true,
           "topLevel": "default",
         },
+        "requireEsmAfterCycle": {
+          "marker": undefined,
+          "sameAsCycle": true,
+        },
         "requireEsmCycle": {
           "late": "late",
           "same": true,
