@@ -1,4 +1,3 @@
-import { createRequire } from 'node:module'
 import path from 'node:path'
 import { createServer, createServerModuleRunner, parseAstAsync } from 'vite'
 import { describe, expect, it } from 'vitest'
@@ -65,24 +64,6 @@ describe(transformCjsToEsm, () => {
         "testNodeBuiltins": {
           "nodeEventsOk": true,
         },
-      }
-    `)
-  })
-
-  // Node's require() of the same fixtures, for comparison with the e2e result above.
-  // The difference is the known TODO in cjs.ts: the transform rewrites require() into
-  // import(), so Vite resolves with import semantics.
-  it('node require', () => {
-    const require = createRequire(
-      path.join(import.meta.dirname, 'fixtures/cjs/entry.mjs'),
-    )
-    expect({
-      dualLib: require('./dual-lib.cjs'),
-      requireDir: require('./require-dir.cjs'),
-    }).toMatchInlineSnapshot(`
-      {
-        "dualLib": "index.cjs",
-        "requireDir": "dir-main-module/index.cjs",
       }
     `)
   })
