@@ -18,9 +18,10 @@ import { buildScopeTree } from './scope'
 //    (see [getESMFacade](https://github.com/nodejs/node/blob/f200685d9930404d610a52d9e06513bf0a821ed4/lib/internal/bootstrap/realm.js#L347-L360)),
 //    ESM wrappers over CJS, and ESM with only a default export.
 // 3. Genuine ESM evaluated by the module runner, whose exports are getters:
-//    like Node's require(esm), add `__esModule: true`, so Babel's interop reads
-//    .default instead of wrapping the namespace again. Once evaluated (sealed),
-//    the namespace gets a view shared by all callers.
+//    like Node's require(esm), add `__esModule: true`, so Babel's
+//    `_interopRequireDefault` returns it as is and `.default` is the default
+//    export, instead of wrapping it in `{ default: namespace }`. Once evaluated
+//    (sealed), the namespace gets a view shared by all callers.
 //    https://nodejs.org/api/modules.html#loading-ecmascript-modules-using-require
 // Otherwise, return the namespace as is.
 //
