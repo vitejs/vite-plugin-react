@@ -8,6 +8,7 @@ import depFn from './function.cjs'
 import cjsGlobals from './globals.cjs'
 import testNodeBuiltins from './node-builtins.cjs'
 import depPrimitive from './primitive.cjs'
+import requireDir from './require-dir.cjs'
 
 export {
   depDefault,
@@ -17,6 +18,7 @@ export {
   depExports,
   depFnRequire,
   dualLib,
+  requireDir,
   cjsGlobals,
   testNodeBuiltins,
   testExternalFalsyPrimitive,
