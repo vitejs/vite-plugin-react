@@ -1,1 +1,1 @@
-export const ok = 'ok'
+export const file = 'index.mjs'

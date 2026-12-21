@@ -1,1 +1,1 @@
-exports.ok = 'ok'
+exports.file = 'index.cjs'

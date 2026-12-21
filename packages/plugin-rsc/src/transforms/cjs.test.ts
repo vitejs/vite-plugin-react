@@ -56,7 +56,8 @@ describe(transformCjsToEsm, () => {
           },
         },
         "depPrimitive": "[ok]",
-        "dualLib": "ok",
+        "dualLib": "index.mjs",
+        "requireDir": "dir-main-module/index.mjs",
         "testExternalFalsyPrimitive": {
           "ok": true,
         },
