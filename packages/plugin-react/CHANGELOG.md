@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 6.4.0 (2026-12-22)
+
 ## 6.3.1 (2026-12-02)
 
 ### Register `/@react-refresh` as a safe module for `server.fs.strict: 'extended'` ([#1593](https://github.com/vitejs/vite-plugin-react/pull/1593))
