@@ -20,8 +20,7 @@ import { buildScopeTree } from './scope'
 // 3. All named exports point to .default properties, which is how Node exposes
 //    CJS that this plugin doesn't transform, such as built-in modules
 //    (see [getESMFacade](https://github.com/nodejs/node/blob/f200685d9930404d610a52d9e06513bf0a821ed4/lib/internal/bootstrap/realm.js#L347-L360)):
-//    return .default. This also unwraps ESM with only a default export. A
-//    nullish .default with named exports is genuine ESM, not CJS.
+//    return .default. This also unwraps ESM with only a default export.
 // 4. A genuine ES module with a default export and no `__esModule` export:
 //    like Node's require(esm) and Rolldown, return a view of the namespace
 //    with `__esModule: true`, so Babel's `_interopRequireDefault` returns it
@@ -42,9 +41,7 @@ function __cjs_interop__(m: any) {
   }
   if (
     'default' in m &&
-    Object.keys(m).every(
-      (k) => k === 'default' || (m.default != null && m[k] === m.default[k]),
-    )
+    Object.keys(m).every((k) => k === 'default' || m[k] === m.default[k])
   ) {
     return m.default
   }
