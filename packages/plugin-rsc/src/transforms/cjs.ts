@@ -9,29 +9,40 @@ import { buildScopeTree } from './scope'
 // TODO:
 // replacing require("xxx") into import("xxx") affects Vite's resolution.
 
-// Runtime helper to handle CJS/ESM interop when transforming require() to import()
-// Return the 'module.exports' export first, as Node's require(esm) and Rolldown do. Since Node 23, it is also on Node's namespace of CJS that this plugin doesn't transform.
-//    see https://nodejs.org/api/modules.html#loading-ecmascript-modules-using-require
-// Unwrap .default for modules
-// 1. if it was transformed by this plugin (marked with __cjs_module_runner_transform)
-// 2. if all named exports point to .default properties (common CJS pattern)
-//    this is particularly important for Node built-in modules consumptions;
-//    where the built-in modules are not transformed by this plugin but still follow the CJS export pattern
-//    see [getESMFacade](https://github.com/nodejs/node/blob/f200685d9930404d610a52d9e06513bf0a821ed4/lib/internal/bootstrap/realm.js#L347-L360)
+// Runtime helper that returns what require() gives when require() is
+// transformed to import(). Each case returns early:
+// 1. A 'module.exports' export: return it, as Node's require(esm) and
+//    Rolldown do. Since Node 23, Node's namespace of CJS that this plugin
+//    doesn't transform has this key too.
+//    https://nodejs.org/api/modules.html#loading-ecmascript-modules-using-require
+// 2. CJS transformed by this plugin (marked with __cjs_module_runner_transform):
+//    return its module.exports.
+// 3. All named exports point to .default properties, which is how Node exposes
+//    CJS that this plugin doesn't transform, such as built-in modules
+//    (see [getESMFacade](https://github.com/nodejs/node/blob/f200685d9930404d610a52d9e06513bf0a821ed4/lib/internal/bootstrap/realm.js#L347-L360)):
+//    return .default. This also unwraps ESM with only a default export. A
+//    nullish .default with named exports is genuine ESM, not CJS.
+// Otherwise, return the namespace as is, so a genuine ES module keeps its
+// named exports.
 //
-// This ensures we don't incorrectly unwrap .default on genuine ESM modules.
-// A nullish .default with named exports is genuine ESM, not CJS.
+// The function body has no comments because its source is inlined with
+// newlines removed.
 function __cjs_interop__(m: any) {
-  return 'module.exports' in m
-    ? m['module.exports']
-    : m.__cjs_module_runner_transform ||
-        ('default' in m &&
-          Object.keys(m).every(
-            (k) =>
-              k === 'default' || (m.default != null && m[k] === m.default[k]),
-          ))
-      ? m.default
-      : m
+  if ('module.exports' in m) {
+    return m['module.exports']
+  }
+  if (m.__cjs_module_runner_transform) {
+    return m.default
+  }
+  if (
+    'default' in m &&
+    Object.keys(m).every(
+      (k) => k === 'default' || (m.default != null && m[k] === m.default[k]),
+    )
+  ) {
+    return m.default
+  }
+  return m
 }
 
 const CJS_INTEROP_HELPER = __cjs_interop__.toString().replace(/\n\s*/g, '')
