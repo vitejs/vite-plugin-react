@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 6.4.0 (2026-12-22)
+
 ### Add React compiler SSR transform support ([#1438](https://github.com/vitejs/vite-plugin-react/pull/1438))
 
 `compiler.experimentalSsrTransform` option is added to enable experimental React compiler SSR transform. 
