@@ -11,24 +11,34 @@ import { buildScopeTree } from './scope'
 
 // Runtime helper that returns what require() gives when require() is
 // transformed to import(). Each case returns early:
-// 1. CJS transformed by this plugin (marked with __cjs_module_runner_transform):
+// 1. A 'module.exports' export: return it, as Node's require(esm) and
+//    Rolldown do. Since Node 23, Node's namespace of CJS that this plugin
+//    doesn't transform has this key too.
+//    https://nodejs.org/api/modules.html#loading-ecmascript-modules-using-require
+// 2. CJS transformed by this plugin (marked with __cjs_module_runner_transform):
 //    return its module.exports.
-// 2. All named exports point to .default properties, which is how Node exposes
+// 3. All named exports point to .default properties, which is how Node exposes
 //    CJS that this plugin doesn't transform, such as built-in modules
 //    (see [getESMFacade](https://github.com/nodejs/node/blob/f200685d9930404d610a52d9e06513bf0a821ed4/lib/internal/bootstrap/realm.js#L347-L360)):
-//    return .default. This also unwraps ESM with only a default export.
+//    return .default. This also unwraps ESM with only a default export. A
+//    nullish .default with named exports is genuine ESM, not CJS.
 // Otherwise, return the namespace as is, so a genuine ES module keeps its
 // named exports.
 //
 // The function body has no comments because its source is inlined with
 // newlines removed.
 function __cjs_interop__(m: any) {
+  if ('module.exports' in m) {
+    return m['module.exports']
+  }
   if (m.__cjs_module_runner_transform) {
     return m.default
   }
   if (
     'default' in m &&
-    Object.keys(m).every((k) => k === 'default' || m[k] === m.default[k])
+    Object.keys(m).every(
+      (k) => k === 'default' || (m.default != null && m[k] === m.default[k]),
+    )
   ) {
     return m.default
   }

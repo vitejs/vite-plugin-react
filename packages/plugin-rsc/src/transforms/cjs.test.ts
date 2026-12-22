@@ -10,7 +10,10 @@ describe(transformCjsToEsm, () => {
       logLevel: 'error',
       root: path.join(import.meta.dirname, 'fixtures/cjs'),
       ssr: {
-        external: ['@vitejs/test-dep-esm-default-named'],
+        external: [
+          '@vitejs/test-dep-cjs-function',
+          '@vitejs/test-dep-esm-default-named',
+        ],
       },
       plugins: [
         {
@@ -60,6 +63,7 @@ describe(transformCjsToEsm, () => {
         },
         "depPrimitive": "[ok]",
         "dualLib": "index.mjs",
+        "requireCjsExternal": [Function],
         "requireDir": "dir-main-module/index.mjs",
         "requireEsm": {
           "liveNamed": "updated",
@@ -80,10 +84,12 @@ describe(transformCjsToEsm, () => {
           "external": "object",
         },
         "requireModuleExports": {
-          "callable": "object",
-          "falsy": "object",
-          "nullDefault": "TypeError",
-          "nullDefaultOnly": null,
+          "callable": [Function],
+          "falsy": false,
+        },
+        "requireNullDefault": {
+          "default": null,
+          "named": "named",
         },
         "testExternalFalsyPrimitive": {
           "ok": true,
