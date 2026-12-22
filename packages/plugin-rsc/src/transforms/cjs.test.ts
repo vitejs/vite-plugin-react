@@ -63,6 +63,7 @@ describe(transformCjsToEsm, () => {
         },
         "depPrimitive": "[ok]",
         "dualLib": "index.mjs",
+        "requireCjsExternal": [Function],
         "requireDir": "dir-main-module/index.mjs",
         "requireEsm": {
           "hoisted": "default",
@@ -72,18 +73,24 @@ describe(transformCjsToEsm, () => {
           "topLevel": "default",
         },
         "requireEsmAfterCycle": {
-          "marker": undefined,
-          "sameAsCycle": true,
+          "marker": true,
+          "sameAsCycle": false,
         },
         "requireEsmCycle": {
           "late": "late",
           "same": true,
         },
-        "requireExternalCjs": {
-          "cjs": "module.exports",
-        },
         "requireExternalEsm": {
           "esm": "default",
+        },
+        "requireModuleExports": {
+          "callable": [Function],
+          "falsy": false,
+        },
+        "requireNullDefault": {
+          "__esModule": true,
+          "default": null,
+          "named": "named",
         },
         "testExternalFalsyPrimitive": {
           "ok": true,

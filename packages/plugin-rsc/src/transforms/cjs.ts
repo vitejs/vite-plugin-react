@@ -9,51 +9,57 @@ import { buildScopeTree } from './scope'
 // TODO:
 // replacing require("xxx") into import("xxx") affects Vite's resolution.
 
-// Runtime helper to handle CJS/ESM interop when transforming require() to import()
-// 1. CJS transformed by this plugin (marked with __cjs_module_runner_transform):
-//    return its module.exports.
-// 2. .default is a CJS module.exports and all named exports point to its
-//    properties: return module.exports. This covers Node built-in modules and
-//    external CJS, which are not transformed by this plugin
-//    (see [getESMFacade](https://github.com/nodejs/node/blob/f200685d9930404d610a52d9e06513bf0a821ed4/lib/internal/bootstrap/realm.js#L347-L360)),
-//    ESM wrappers over CJS, and ESM with only a default export.
-// 3. Any other namespace with a default export: like Node's require(esm), add
-//    `__esModule: true`, so Babel's `_interopRequireDefault` returns it as is
-//    and `.default` is the default export, instead of wrapping it in
-//    `{ default: namespace }`. This applies to ESM from the module runner and
-//    to externalized ESM loaded by Node. For an external CJS namespace that
-//    case 2 misses (since Node 23 it has an extra 'module.exports' key),
-//    `.default` is module.exports, the same value Babel's wrapping gives.
-//    Once evaluated (sealed), the namespace gets a view shared by all callers.
+// Runtime helper that returns what require() gives when require() is
+// transformed to import(). Each case returns early:
+// 1. A 'module.exports' export: return it, as Node's require(esm) and
+//    Rolldown do. Since Node 23, Node's namespace of CJS that this plugin
+//    doesn't transform has this key too.
 //    https://nodejs.org/api/modules.html#loading-ecmascript-modules-using-require
+// 2. CJS transformed by this plugin (marked with __cjs_module_runner_transform):
+//    return its module.exports.
+// 3. All named exports point to .default properties, which is how Node exposes
+//    CJS that this plugin doesn't transform, such as built-in modules
+//    (see [getESMFacade](https://github.com/nodejs/node/blob/f200685d9930404d610a52d9e06513bf0a821ed4/lib/internal/bootstrap/realm.js#L347-L360)):
+//    return .default. This also unwraps ESM with only a default export. A
+//    nullish .default with named exports is genuine ESM, not CJS.
+// 4. A genuine ES module with a default export and no `__esModule` export:
+//    like Node's require(esm) and Rolldown, return a view of the namespace
+//    with `__esModule: true`, so Babel's `_interopRequireDefault` returns it
+//    as is and `.default` is the default export, instead of wrapping it in
+//    `{ default: namespace }`. Each namespace gets one view, so all callers
+//    see the same object. A namespace that is still evaluating in a cycle is
+//    returned as is, because its exports are not all defined yet.
 // Otherwise, return the namespace as is.
 //
 // The function body has no comments because its source is inlined with
 // newlines removed.
 function __cjs_interop__(m: any) {
+  if ('module.exports' in m) {
+    return m['module.exports']
+  }
   if (m.__cjs_module_runner_transform) {
     return m.default
   }
   if (
     'default' in m &&
-    Object.keys(m).every((k) => k === 'default' || m[k] === m.default[k])
+    Object.keys(m).every(
+      (k) => k === 'default' || (m.default != null && m[k] === m.default[k]),
+    )
   ) {
     return m.default
   }
-  if ('default' in m && !('__esModule' in m)) {
+  if ('default' in m && !('__esModule' in m) && Object.isSealed(m)) {
     const views = ((globalThis as any).__vite_rsc_cjs_require_esm__ ??=
       new WeakMap())
     if (!views.has(m)) {
       views.set(
         m,
-        Object.isSealed(m)
-          ? Object.seal(
-              Object.create(null, {
-                ...Object.getOwnPropertyDescriptors(m),
-                __esModule: { value: true, enumerable: true },
-              }),
-            )
-          : m,
+        Object.seal(
+          Object.create(null, {
+            ...Object.getOwnPropertyDescriptors(m),
+            __esModule: { value: true, enumerable: true },
+          }),
+        ),
       )
     }
     return views.get(m)
