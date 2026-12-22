@@ -17,11 +17,14 @@ import { buildScopeTree } from './scope'
 //    where the built-in modules are not transformed by this plugin but still follow the CJS export pattern
 //    see [getESMFacade](https://github.com/nodejs/node/blob/f200685d9930404d610a52d9e06513bf0a821ed4/lib/internal/bootstrap/realm.js#L347-L360)
 //
-// This ensures we don't incorrectly unwrap .default on genuine ESM modules
+// This ensures we don't incorrectly unwrap .default on genuine ESM modules.
+// A nullish .default with named exports is genuine ESM, not CJS.
 function __cjs_interop__(m: any) {
   return m.__cjs_module_runner_transform ||
     ('default' in m &&
-      Object.keys(m).every((k) => k === 'default' || m[k] === m.default[k]))
+      Object.keys(m).every(
+        (k) => k === 'default' || (m.default != null && m[k] === m.default[k]),
+      ))
     ? m.default
     : m
 }
