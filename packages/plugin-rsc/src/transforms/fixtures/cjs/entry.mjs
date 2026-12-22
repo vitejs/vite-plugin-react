@@ -8,7 +8,9 @@ import depFn from './function.cjs'
 import cjsGlobals from './globals.cjs'
 import testNodeBuiltins from './node-builtins.cjs'
 import depPrimitive from './primitive.cjs'
+import requireCjsExternal from './require-cjs-external.cjs'
 import requireDir from './require-dir.cjs'
+import requireModuleExports from './require-module-exports.cjs'
 import requireNullDefault from './require-null-default.cjs'
 
 export {
@@ -24,4 +26,6 @@ export {
   testNodeBuiltins,
   testExternalFalsyPrimitive,
   requireNullDefault,
+  requireModuleExports,
+  requireCjsExternal,
 }
