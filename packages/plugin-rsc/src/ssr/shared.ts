@@ -51,6 +51,7 @@ let resourceOptionsCallback: ResourceOptionsCallback | undefined
  * SSR adds through `ReactDOM.preloadModule` and `ReactDOM.preinit`. It's called
  * during the SSR render, so it can read the framework's request-scoped state,
  * such as a nonce from its own `AsyncLocalStorage`.
+ * A nonce passed to the stream decoder takes precedence for module preloads.
  * `@vitejs/plugin-rsc/rsc` exports the same API for server components' CSS.
  * @experimental
  */
@@ -64,6 +65,14 @@ initialize()
 
 function initialize(): void {
   setRequireModule({
+    preloadClientReference: import.meta.env.__vite_rsc_build__
+      ? (id, nonce) => {
+          const deps = assetsManifest.clientReferenceDeps[id]
+          if (deps?.js?.length) {
+            preloadJs(deps.js, nonce ?? resourceOptionsCallback?.()?.nonce)
+          }
+        }
+      : undefined,
     load: async (id) => {
       if (!import.meta.env.__vite_rsc_build__) {
         await import(
@@ -84,8 +93,8 @@ function initialize(): void {
           js: [],
           css: [],
         }
-        // kick off preload/notify before initial async import, which is not sync-cached
-        preloadDeps(deps)
+        // kick off preinit/notify before initial async import, which is not sync-cached
+        preinitCss(deps.css)
         onClientReference?.({ id, deps })
         const mod: any = await import_()
         return wrapResourceProxy(mod, id, deps)
@@ -94,13 +103,13 @@ function initialize(): void {
   })
 }
 
-// preload/preinit during getter access since `load` is cached on production.
+// preinit during getter access since `load` is cached on production.
 // also notify `onClientReference` callback here since module export access is not memoized by React.
 function wrapResourceProxy(mod: any, id: string, deps: ResolvedAssetDeps) {
   return new Proxy(mod, {
     get(target, p, receiver) {
       if (p in mod) {
-        preloadDeps(deps)
+        preinitCss(deps.css)
         onClientReference?.({ id, deps })
       }
       return Reflect.get(target, p, receiver)
@@ -108,10 +117,10 @@ function wrapResourceProxy(mod: any, id: string, deps: ResolvedAssetDeps) {
   })
 }
 
-function preloadDeps(deps: ResolvedAssetDeps) {
-  const nonce = resourceOptionsCallback?.()?.nonce
-  const clientEntryJsSet = new Set(assetsManifest.clientEntryDeps?.js ?? [])
-  for (const href of deps.js) {
+const clientEntryJsSet = new Set(assetsManifest.clientEntryDeps?.js ?? [])
+
+function preloadJs(hrefs: string[], nonce: string | undefined) {
+  for (const href of hrefs) {
     const options: ReactDOM.PreloadModuleOptions = {
       as: 'script',
       // vite doesn't allow configuring crossorigin at the moment, so we can hard code it as well.
@@ -125,7 +134,12 @@ function preloadDeps(deps: ResolvedAssetDeps) {
     }
     ReactDOM.preloadModule(href, options)
   }
-  for (const href of deps.css) {
+}
+
+function preinitCss(css: string[]) {
+  if (!css.length) return
+  const nonce = resourceOptionsCallback?.()?.nonce
+  for (const href of css) {
     ReactDOM.preinit(href, {
       as: 'style',
       crossOrigin: 'anonymous',
