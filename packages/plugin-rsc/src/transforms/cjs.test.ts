@@ -10,7 +10,10 @@ describe(transformCjsToEsm, () => {
       logLevel: 'error',
       root: path.join(import.meta.dirname, 'fixtures/cjs'),
       ssr: {
-        external: ['@vitejs/test-dep-cjs-function'],
+        external: [
+          '@vitejs/test-dep-cjs-function',
+          '@vitejs/test-dep-esm-default-named',
+        ],
       },
       plugins: [
         {
@@ -62,11 +65,46 @@ describe(transformCjsToEsm, () => {
         "dualLib": "index.mjs",
         "requireCjsExternal": [Function],
         "requireDir": "dir-main-module/index.mjs",
+        "requireEsm": {
+          "hoisted": {
+            "__esModule": true,
+            "default": [Function],
+            "named": "updated",
+            "update": [Function],
+          },
+          "liveNamed": "updated",
+          "markerFalse": {
+            "__esModule": false,
+            "default": "default",
+            "named": "named",
+          },
+          "sameView": true,
+          "topLevel": {
+            "__esModule": true,
+            "default": [Function],
+            "named": "updated",
+            "update": [Function],
+          },
+        },
+        "requireEsmAfterCycle": {
+          "marker": true,
+          "sameAsCycle": false,
+        },
+        "requireEsmCycle": {
+          "late": "late",
+          "same": true,
+        },
+        "requireExternalEsm": {
+          "__esModule": true,
+          "default": [Function],
+          "named": "named",
+        },
         "requireModuleExports": {
           "callable": [Function],
           "falsy": false,
         },
         "requireNullDefault": {
+          "__esModule": true,
           "default": null,
           "named": "named",
         },
