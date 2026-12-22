@@ -5,10 +5,17 @@ import { fileURLToPath } from 'node:url'
 import tailwindcss from '@tailwindcss/vite'
 import react from '@vitejs/plugin-react'
 import rsc from '@vitejs/plugin-rsc'
+import * as vite from 'vite'
 import { type Plugin, type Rollup, defineConfig, normalizePath } from 'vite'
 
 export default defineConfig({
   clearScreen: false,
+  define: {
+    // Rollup (Vite 7) leaves `require()` in ESM as is, unlike Rolldown (Vite 8)
+    'import.meta.env.TEST_IS_ROLLDOWN': JSON.stringify(
+      'rolldownVersion' in vite,
+    ),
+  },
   plugins: [
     // import("vite-plugin-inspect").then(m => m.default()),
     tailwindcss(),
