@@ -9,6 +9,11 @@ import cjsGlobals from './globals.cjs'
 import testNodeBuiltins from './node-builtins.cjs'
 import depPrimitive from './primitive.cjs'
 import requireDir from './require-dir.cjs'
+import requireEsmAfterCycle from './require-esm-after-cycle.cjs'
+import { result as requireEsmCycle } from './require-esm-cycle.mjs'
+import requireEsmExternal from './require-esm-external.cjs'
+import requireEsm from './require-esm.cjs'
+import requireModuleExports from './require-module-exports.cjs'
 
 export {
   depDefault,
@@ -22,4 +27,9 @@ export {
   cjsGlobals,
   testNodeBuiltins,
   testExternalFalsyPrimitive,
+  requireEsm,
+  requireEsmExternal,
+  requireEsmCycle,
+  requireEsmAfterCycle,
+  requireModuleExports,
 }
