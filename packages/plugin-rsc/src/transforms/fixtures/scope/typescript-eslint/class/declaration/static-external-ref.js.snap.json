@@ -4,12 +4,7 @@
     "A",
     "f"
   ],
-  "references": [
-    {
-      "name": "f",
-      "declaredAt": "Program"
-    }
-  ],
+  "references": [],
   "children": [
     {
       "type": "FunctionDeclaration:f",
@@ -23,6 +18,17 @@
           "children": []
         }
       ]
+    },
+    {
+      "type": "StaticBlock",
+      "declarations": [],
+      "references": [
+        {
+          "name": "f",
+          "declaredAt": "Program"
+        }
+      ],
+      "children": []
     }
   ]
 }
