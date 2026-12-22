@@ -12,6 +12,7 @@ import requireDir from './require-dir.cjs'
 import requireEsmAfterCycle from './require-esm-after-cycle.cjs'
 import { result as requireEsmCycle } from './require-esm-cycle.mjs'
 import requireEsm from './require-esm.cjs'
+import requireExternalEsm from './require-external-esm.cjs'
 
 export {
   depDefault,
@@ -28,4 +29,5 @@ export {
   requireEsm,
   requireEsmCycle,
   requireEsmAfterCycle,
+  requireExternalEsm,
 }

@@ -9,6 +9,9 @@ describe(transformCjsToEsm, () => {
       configFile: false,
       logLevel: 'error',
       root: path.join(import.meta.dirname, 'fixtures/cjs'),
+      ssr: {
+        external: ['@vitejs/test-dep-esm-default-named'],
+      },
       plugins: [
         {
           name: 'cjs-module-runner-transform',
@@ -72,6 +75,9 @@ describe(transformCjsToEsm, () => {
         "requireEsmCycle": {
           "late": "late",
           "same": true,
+        },
+        "requireExternalEsm": {
+          "esm": "object",
         },
         "testExternalFalsyPrimitive": {
           "ok": true,
