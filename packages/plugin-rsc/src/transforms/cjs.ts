@@ -29,6 +29,8 @@ import { buildScopeTree } from './scope'
 //    `{ default: namespace }`. Each namespace gets one view, so all callers
 //    see the same object. A namespace that is still evaluating in a cycle is
 //    returned as is, because its exports are not all defined yet.
+//    https://nodejs.org/api/modules.html#loading-ecmascript-modules-using-require
+//    https://github.com/rolldown/rolldown/blob/7354b4bba167939c29b9c33dbe926d86f9875b78/crates/rolldown/src/runtime/runtime-base.js#L256-L259
 // Otherwise, return the namespace as is.
 //
 // The function body has no comments because its source is inlined with
