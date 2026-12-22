@@ -89,10 +89,7 @@ describe(transformCjsToEsm, () => {
         "requireModuleExports": {
           "callable": "module.exports",
           "falsy": false,
-          "nullDefault": [
-            null,
-            "named",
-          ],
+          "nullDefault": "TypeError",
           "nullDefaultOnly": null,
         },
         "testExternalFalsyPrimitive": {
