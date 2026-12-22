@@ -60,10 +60,7 @@ describe(transformCjsToEsm, () => {
         },
         "depPrimitive": "[ok]",
         "dualLib": "index.mjs",
-        "requireCjsExternal": {
-          "babel": [Function],
-          "direct": [Function],
-        },
+        "requireCjsExternal": [Function],
         "requireDir": "dir-main-module/index.mjs",
         "requireModuleExports": {
           "callable": [Function],
