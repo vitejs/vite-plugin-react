@@ -9,6 +9,9 @@ describe(transformCjsToEsm, () => {
       configFile: false,
       logLevel: 'error',
       root: path.join(import.meta.dirname, 'fixtures/cjs'),
+      ssr: {
+        external: ['@vitejs/test-dep-cjs-function'],
+      },
       plugins: [
         {
           name: 'cjs-module-runner-transform',
@@ -57,7 +60,29 @@ describe(transformCjsToEsm, () => {
         },
         "depPrimitive": "[ok]",
         "dualLib": "index.mjs",
+        "requireCjsExternal": {
+          "babel": {
+            "default": [Function],
+            "module.exports": [Function],
+            "named": "named",
+          },
+          "direct": {
+            "default": [Function],
+            "module.exports": [Function],
+            "named": "named",
+          },
+        },
         "requireDir": "dir-main-module/index.mjs",
+        "requireModuleExports": {
+          "callable": {
+            "default": [Function],
+            "module.exports": [Function],
+          },
+          "falsy": {
+            "default": false,
+            "module.exports": false,
+          },
+        },
         "requireNullDefault": {
           "default": null,
           "named": "named",
