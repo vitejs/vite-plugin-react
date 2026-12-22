@@ -15,8 +15,10 @@ import { buildScopeTree } from './scope'
 //    Rolldown do. Since Node 23, Node's namespace of CJS that this plugin
 //    doesn't transform has this key too.
 //    https://nodejs.org/api/modules.html#loading-ecmascript-modules-using-require
-// 2. CJS transformed by this plugin (marked with __cjs_module_runner_transform):
-//    return its module.exports.
+// 2. CJS transformed by this plugin, which exports
+//    __cjs_module_runner_get_exports before its first rewritten require():
+//    return its current module.exports. In a require() cycle, this is the
+//    partial module.exports, as in Node, while .default is still unset.
 // 3. All named exports point to .default properties, which is how Node exposes
 //    CJS that this plugin doesn't transform, such as built-in modules
 //    (see [getESMFacade](https://github.com/nodejs/node/blob/f200685d9930404d610a52d9e06513bf0a821ed4/lib/internal/bootstrap/realm.js#L347-L360)):
@@ -41,8 +43,8 @@ function __cjs_interop__(m: any) {
   if ('module.exports' in m) {
     return m['module.exports']
   }
-  if (m.__cjs_module_runner_transform) {
-    return m.default
+  if (typeof m.__cjs_module_runner_get_exports === 'function') {
+    return m.__cjs_module_runner_get_exports()
   }
   if (
     'default' in m &&
@@ -147,7 +149,11 @@ export function transformCjsToEsm(
     output.prepend(`${CJS_INTEROP_HELPER}\n`)
   }
   // https://nodejs.org/docs/v22.19.0/api/modules.html#exports-shortcut
-  output.prepend(`let exports = {}; const module = { exports };\n`)
+  // Make partial exports available before the first dependency import.
+  output.prepend(
+    `let exports = {}; const module = { exports };\n` +
+      `export const __cjs_module_runner_get_exports = () => module.exports;\n`,
+  )
 
   // https://nodejs.org/docs/v22.19.0/api/modules.html#the-module-scope
   // https://github.com/vitest-dev/vitest/blob/965cefc19722a6c899cd1d3decb3cc33e72af696/packages/vite-node/src/client.ts#L548-L554
@@ -163,7 +169,6 @@ export function transformCjsToEsm(
   output.append(`
 ;__vite_ssr_exportAll__(module.exports);
 export default module.exports;
-export const __cjs_module_runner_transform = true;
 `)
 
   return { output }
