@@ -28,8 +28,8 @@ import { buildScopeTree } from './scope'
 //    and `.default` is the default export, instead of wrapping it in
 //    `{ default: namespace }`. Each namespace gets one view, so all callers
 //    see the same object. A namespace that is still evaluating in a cycle is
-//    returned as is, as before, because a view made then would miss exports
-//    defined later. (Node rejects such cycles with ERR_REQUIRE_CYCLE_MODULE.)
+//    returned as is, because a view made then would miss exports defined
+//    later. Node rejects such cycles with ERR_REQUIRE_CYCLE_MODULE.
 //    https://nodejs.org/api/modules.html#loading-ecmascript-modules-using-require
 //    Rolldown's build adds `__esModule: true` to any ES module it converts:
 //    https://github.com/rolldown/rolldown/blob/7354b4bba167939c29b9c33dbe926d86f9875b78/crates/rolldown/src/runtime/runtime-base.js#L256-L259
