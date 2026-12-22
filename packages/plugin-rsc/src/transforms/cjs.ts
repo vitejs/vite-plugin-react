@@ -17,11 +17,14 @@ import { buildScopeTree } from './scope'
 //    external CJS, which are not transformed by this plugin
 //    (see [getESMFacade](https://github.com/nodejs/node/blob/f200685d9930404d610a52d9e06513bf0a821ed4/lib/internal/bootstrap/realm.js#L347-L360)),
 //    ESM wrappers over CJS, and ESM with only a default export.
-// 3. Genuine ESM evaluated by the module runner, whose exports are getters:
-//    like Node's require(esm), add `__esModule: true`, so Babel's
-//    `_interopRequireDefault` returns it as is and `.default` is the default
-//    export, instead of wrapping it in `{ default: namespace }`. Once evaluated
-//    (sealed), the namespace gets a view shared by all callers.
+// 3. Any other namespace with a default export: like Node's require(esm), add
+//    `__esModule: true`, so Babel's `_interopRequireDefault` returns it as is
+//    and `.default` is the default export, instead of wrapping it in
+//    `{ default: namespace }`. This applies to ESM from the module runner and
+//    to externalized ESM loaded by Node. For an external CJS namespace that
+//    case 2 misses (since Node 23 it has an extra 'module.exports' key),
+//    `.default` is module.exports, the same value Babel's wrapping gives.
+//    Once evaluated (sealed), the namespace gets a view shared by all callers.
 //    https://nodejs.org/api/modules.html#loading-ecmascript-modules-using-require
 // Otherwise, return the namespace as is.
 //
@@ -37,10 +40,7 @@ function __cjs_interop__(m: any) {
   ) {
     return m.default
   }
-  if (
-    !('__esModule' in m) &&
-    Object.getOwnPropertyDescriptor(m, 'default')?.get
-  ) {
+  if ('default' in m && !('__esModule' in m)) {
     const views = ((globalThis as any).__vite_rsc_cjs_require_esm__ ??=
       new WeakMap())
     if (!views.has(m)) {
