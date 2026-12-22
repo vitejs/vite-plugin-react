@@ -9,17 +9,68 @@ import { buildScopeTree } from './scope'
 // TODO:
 // replacing require("xxx") into import("xxx") affects Vite's resolution.
 
-// Return the current module.exports for transformed modules, even if a require
-// cycle means their original module has not finished evaluating. For Node
-// built-ins and other CJS namespaces, keep the existing default interop.
-// See https://github.com/nodejs/node/blob/f200685d9930404d610a52d9e06513bf0a821ed4/lib/internal/bootstrap/realm.js#L347-L360
+// Runtime helper that returns what require() gives when require() is
+// transformed to import(). Each case returns early:
+// 1. A 'module.exports' export: return it, as Node's require(esm) and
+//    Rolldown do. Since Node 23, Node's namespace of CJS that this plugin
+//    doesn't transform has this key too.
+//    https://nodejs.org/api/modules.html#loading-ecmascript-modules-using-require
+// 2. CJS transformed by this plugin, which exports
+//    __cjs_module_runner_get_exports before its first rewritten require():
+//    return its current module.exports. In a require() cycle, this is the
+//    partial module.exports, as in Node, while .default is still unset.
+// 3. All named exports point to .default properties, which is how Node exposes
+//    CJS that this plugin doesn't transform, such as built-in modules
+//    (see [getESMFacade](https://github.com/nodejs/node/blob/f200685d9930404d610a52d9e06513bf0a821ed4/lib/internal/bootstrap/realm.js#L347-L360)):
+//    return .default. This also unwraps ESM with only a default export. A
+//    nullish .default with named exports is genuine ESM, not CJS.
+// 4. A genuine ES module with a default export and no `__esModule` export:
+//    like Node's require(esm), return a view of the namespace with
+//    `__esModule: true`, so Babel's `_interopRequireDefault` returns it as is
+//    and `.default` is the default export, instead of wrapping it in
+//    `{ default: namespace }`. Each namespace gets one view, so all callers
+//    see the same object. A namespace that is still evaluating in a cycle is
+//    returned as is, because a view made then would miss exports defined
+//    later. Node rejects such cycles with ERR_REQUIRE_CYCLE_MODULE.
+//    https://nodejs.org/api/modules.html#loading-ecmascript-modules-using-require
+//    Rolldown's build adds `__esModule: true` to any ES module it converts:
+//    https://github.com/rolldown/rolldown/blob/7354b4bba167939c29b9c33dbe926d86f9875b78/crates/rolldown/src/runtime/runtime-base.js#L256-L259
+// Otherwise, return the namespace as is.
+//
+// The function body has no comments because its source is inlined with
+// newlines removed.
 function __cjs_interop__(m: any) {
-  return typeof m.__cjs_module_runner_get_exports === 'function'
-    ? m.__cjs_module_runner_get_exports()
-    : 'default' in m &&
-        Object.keys(m).every((k) => k === 'default' || m[k] === m.default[k])
-      ? m.default
-      : m
+  if ('module.exports' in m) {
+    return m['module.exports']
+  }
+  if (typeof m.__cjs_module_runner_get_exports === 'function') {
+    return m.__cjs_module_runner_get_exports()
+  }
+  if (
+    'default' in m &&
+    Object.keys(m).every(
+      (k) => k === 'default' || (m.default != null && m[k] === m.default[k]),
+    )
+  ) {
+    return m.default
+  }
+  if ('default' in m && !('__esModule' in m) && Object.isSealed(m)) {
+    const views = ((globalThis as any).__vite_rsc_cjs_require_esm__ ??=
+      new WeakMap())
+    if (!views.has(m)) {
+      views.set(
+        m,
+        Object.seal(
+          Object.create(null, {
+            ...Object.getOwnPropertyDescriptors(m),
+            __esModule: { value: true, enumerable: true },
+          }),
+        ),
+      )
+    }
+    return views.get(m)
+  }
+  return m
 }
 
 const CJS_INTEROP_HELPER = __cjs_interop__.toString().replace(/\n\s*/g, '')

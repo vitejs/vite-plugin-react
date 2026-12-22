@@ -113,6 +113,20 @@ function resolvePackage(name: string) {
   return pathToFileURL(require.resolve(name)).href
 }
 
+// `renameSync` can't move across devices (EXDEV), e.g. when node_modules and
+// the output directory are on different drives or mounts.
+function moveDirSync(from: string, to: string) {
+  try {
+    fs.renameSync(from, to)
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== 'EXDEV') {
+      throw error
+    }
+    fs.cpSync(from, to, { recursive: true, verbatimSymlinks: true })
+    fs.rmSync(from, { recursive: true, force: true })
+  }
+}
+
 export type { RscPluginManager }
 
 /**
@@ -419,13 +433,17 @@ export function vitePluginRscMinimal(
                 // `preserveServerReferences` can reach action loading without their
                 // modules entering the graph during replay. Transform the target on
                 // demand to populate metadata before validating its ID.
+                // The ID comes from the request, so check `server.fs` access here.
+                // `transformRequest` skips that check in server environments.
+                // https://github.com/vitejs/vite/blob/adc761d6e123c1fd0917c8b80e0d1050689ccbcd/packages/vite/src/node/server/environment.ts#L321
+                // https://github.com/vitejs/vite/blob/adc761d6e123c1fd0917c8b80e0d1050689ccbcd/packages/vite/src/node/server/hmr.ts#L1172
                 try {
                   // https://github.com/vitejs/vite/blob/a477454442eff649b430f9e3c6caf2500fcb7183/packages/vite/src/node/server/transformRequest.ts#L170-L175
                   const resolved = await this.resolve(parsed.id)
                   const id = resolved?.id ?? parsed.id
                   // https://github.com/vitejs/vite/blob/a477454442eff649b430f9e3c6caf2500fcb7183/packages/vite/src/node/server/transformRequest.ts#L271-L282
                   const allowed = isFileLoadingAllowed(
-                    manager.config,
+                    this.environment.config,
                     slash(cleanUrl(id)),
                   )
                   if (allowed) {
@@ -501,7 +519,7 @@ export default function vitePluginRsc(
         )
         fs.mkdirSync(stagingRoot, { recursive: true })
         stagingDir = fs.mkdtempSync(path.join(stagingRoot, 'rsc-'))
-        fs.renameSync(rscOutDir, path.join(stagingDir, 'rsc'))
+        moveDirSync(rscOutDir, path.join(stagingDir, 'rsc'))
       }
 
       manager.stabilize()
@@ -513,7 +531,7 @@ export default function vitePluginRsc(
       if (stagingDir) {
         fs.rmSync(rscOutDir, { recursive: true, force: true })
         fs.mkdirSync(path.dirname(rscOutDir), { recursive: true })
-        fs.renameSync(path.join(stagingDir, 'rsc'), rscOutDir)
+        moveDirSync(path.join(stagingDir, 'rsc'), rscOutDir)
       }
     } finally {
       if (stagingDir) {
@@ -1893,9 +1911,19 @@ function customOptimizerMetadataPlugin({
 }): Plugin[] {
   const MEATADATA_FILE = '_metadata-rsc.json'
 
-  type EsbuildPlugin = NonNullable<
-    NonNullable<ResolvedConfig['optimizeDeps']['esbuildOptions']>['plugins']
-  >[number]
+  // Only used on Vite 7, which depends on esbuild. Typed locally so that
+  // plugin-rsc doesn't need esbuild, an optional peer of Vite 8, for types.
+  type EsbuildPlugin = {
+    name: string
+    setup(build: {
+      initialOptions: { outdir?: string }
+      onEnd(
+        callback: (result: {
+          metafile?: { inputs: Record<string, unknown> }
+        }) => void,
+      ): void
+    }): void
+  }
 
   function optimizerPluginEsbuild(): EsbuildPlugin {
     return {
@@ -2011,6 +2039,12 @@ function vitePluginDefineEncryptionKey(
         filter: { id: exactRegex('\0virtual:vite-rsc/encryption-key') },
         handler(id) {
           if (id === '\0virtual:vite-rsc/encryption-key') {
+            // server-only module, since the key must never reach the client.
+            if (this.environment.name !== serverEnvironmentName) {
+              this.error(
+                `[vite-rsc] 'virtual:vite-rsc/encryption-key' is only available in '${serverEnvironmentName}' environment`,
+              )
+            }
             if (this.environment.mode === 'build') {
               // during build, load key from an external file to make chunks stable.
               return `export default () => ${KEY_PLACEHOLDER}`
@@ -2125,6 +2159,7 @@ function vitePluginUseServer(
                   getServerReference().referenceKey,
                 )}, ${JSON.stringify(name)})`,
               rejectNonAsyncFunction: true,
+              hoistRuntime: true,
               encode: enableEncryption
                 ? (value, name) =>
                     `__vite_rsc_encryption_runtime.encryptActionBoundArgs(${value}, ${JSON.stringify(getActionId(name))})`
@@ -2233,11 +2268,12 @@ function vitePluginUseServer(
         code += `
   ${key}: async () => {
     const {${exports}} = await import(${id});
-    return {${exports}};
+    return Object.assign(Object.create(null), {${exports}});
   },
 `
       }
-      code = `export default {${code}};\n`
+      // null prototype so a client-supplied id never resolves an inherited name
+      code = `export default Object.assign(Object.create(null), {${code}});\n`
       return { code, map: null }
     }),
   ]

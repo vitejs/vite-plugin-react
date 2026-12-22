@@ -183,49 +183,6 @@ export default defineConfig({
         }
       },
     },
-    {
-      name: 'cf-build',
-      enforce: 'post',
-      apply: () => !!process.env.CF_BUILD,
-      configEnvironment() {
-        return {
-          keepProcessEnv: false,
-          define: {
-            'process.env.NO_CSP': 'false',
-          },
-          resolve: {
-            noExternal: true,
-          },
-        }
-      },
-      generateBundle() {
-        if (this.environment.name === 'rsc') {
-          this.emitFile({
-            type: 'asset',
-            fileName: 'cloudflare.js',
-            source: `\
-import handler from './index.js';
-export default { fetch: handler };
-`,
-          })
-        }
-        if (this.environment.name === 'client') {
-          // https://developers.cloudflare.com/workers/static-assets/headers/#custom-headers
-          this.emitFile({
-            type: 'asset',
-            fileName: '_headers',
-            source: `\
-/favicon.ico
-  Cache-Control: public, max-age=3600, s-maxage=3600
-/test.css
-  Cache-Control: public, max-age=3600, s-maxage=3600
-/assets/*
-  Cache-Control: public, max-age=31536000, immutable
-`,
-          })
-        }
-      },
-    },
     testBuildPlugin(),
   ],
   build: {

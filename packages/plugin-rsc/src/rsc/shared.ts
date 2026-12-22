@@ -11,11 +11,10 @@ setRequireModule({
       )
       return import(/* @vite-ignore */ id)
     } else {
-      const import_ = serverReferences[id]
-      if (!import_) {
+      if (!Object.hasOwn(serverReferences, id)) {
         throw new Error(`server reference not found '${id}'`)
       }
-      return import_()
+      return serverReferences[id]!()
     }
   },
 })
