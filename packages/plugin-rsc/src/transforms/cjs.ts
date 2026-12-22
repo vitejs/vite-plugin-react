@@ -22,8 +22,14 @@ import { buildScopeTree } from './scope'
 //    (see [getESMFacade](https://github.com/nodejs/node/blob/f200685d9930404d610a52d9e06513bf0a821ed4/lib/internal/bootstrap/realm.js#L347-L360)):
 //    return .default. This also unwraps ESM with only a default export. A
 //    nullish .default with named exports is genuine ESM, not CJS.
-// Otherwise, return the namespace as is, so a genuine ES module keeps its
-// named exports.
+// 4. A genuine ES module with a default export and no `__esModule` export:
+//    like Node's require(esm) and Rolldown, return a view of the namespace
+//    with `__esModule: true`, so Babel's `_interopRequireDefault` returns it
+//    as is and `.default` is the default export, instead of wrapping it in
+//    `{ default: namespace }`. Each namespace gets one view, so all callers
+//    see the same object. A namespace that is still evaluating in a cycle is
+//    returned as is, because its exports are not all defined yet.
+// Otherwise, return the namespace as is.
 //
 // The function body has no comments because its source is inlined with
 // newlines removed.
@@ -41,6 +47,22 @@ function __cjs_interop__(m: any) {
     )
   ) {
     return m.default
+  }
+  if ('default' in m && !('__esModule' in m) && Object.isSealed(m)) {
+    const views = ((globalThis as any).__vite_rsc_cjs_require_esm__ ??=
+      new WeakMap())
+    if (!views.has(m)) {
+      views.set(
+        m,
+        Object.seal(
+          Object.create(null, {
+            ...Object.getOwnPropertyDescriptors(m),
+            __esModule: { value: true, enumerable: true },
+          }),
+        ),
+      )
+    }
+    return views.get(m)
   }
   return m
 }

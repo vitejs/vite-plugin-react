@@ -70,21 +70,21 @@ describe(transformCjsToEsm, () => {
         "requireDir": "dir-main-module/index.mjs",
         "requireEsm": {
           "liveNamed": "updated",
-          "nested": "object",
+          "nested": "default",
           "ownMarker": false,
           "sameAcrossModules": true,
-          "topLevel": "object",
+          "topLevel": "default",
         },
         "requireEsmAfterCycle": {
-          "marker": undefined,
-          "sameAsCycle": true,
+          "marker": true,
+          "sameAsCycle": false,
         },
         "requireEsmCycle": {
           "late": "late",
           "same": true,
         },
         "requireEsmExternal": {
-          "external": "object",
+          "external": "default",
         },
         "requireModuleExports": {
           "callable": "module.exports",
