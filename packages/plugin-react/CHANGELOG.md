@@ -6,6 +6,10 @@
 
 `compiler.experimentalSsrTransform` option is added to enable experimental React compiler SSR transform. 
 
+### Expand `oxc-transform-react` peer dependency range ([#1639](https://github.com/vitejs/vite-plugin-react/pull/1639))
+
+The peer dependency version range for `oxc-transform-react` was expanded from `>=0.152.0 <0.157.0` to `>=0.152.0 <0.165.0`.
+
 ## 6.3.1 (2026-12-02)
 
 ### Register `/@react-refresh` as a safe module for `server.fs.strict: 'extended'` ([#1593](https://github.com/vitejs/vite-plugin-react/pull/1593))
