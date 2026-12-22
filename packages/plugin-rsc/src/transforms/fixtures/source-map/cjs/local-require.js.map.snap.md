@@ -10,4 +10,5 @@
 [unmapped] --> (7:0) ";__vite_ssr_exportAll__(module.exports);\n"
 [unmapped] --> (8:0) "export default module.exports;\n"
 [unmapped] --> (9:0) "export const __cjs_module_runner_transform = true;\n"
+[unmapped] --> (10:0) "Object.defineProperty(__vite_ssr_exports__, \"__cjs_default\", { get: () => { const m = __vite_ssr_exports__.default; return m != null && m.__esModule && Object.prototype.hasOwnProperty.call(m, \"default\") ? m.default : m } });\n"
 ```
