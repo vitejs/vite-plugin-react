@@ -60,6 +60,8 @@
     "@vitejs/plugin-react": "workspace:*",
     "@vitejs/test-dep-cjs-and-esm": "./test-dep/cjs-and-esm",
     "@vitejs/test-dep-cjs-falsy-primitive": "./test-dep/cjs-falsy-primitive",
+    "@vitejs/test-dep-cjs-function": "./test-dep/cjs-function",
+    "@vitejs/test-dep-esm-default-named": "./test-dep/esm-default-named",
     "picocolors": "^1.1.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
