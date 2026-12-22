@@ -78,6 +78,7 @@ async function scanModuleExports(
   seen = new Set<string>(),
 ): Promise<ModuleExportScan> {
   const starSources: StarExportSource[] = []
+  const directSources = new Set<string>()
   const bareStars = ast.body.filter(
     (n): n is ExportAllDeclaration =>
       n.type === 'ExportAllDeclaration' && !n.exported,
@@ -96,8 +97,13 @@ async function scanModuleExports(
     }
     starSources.push({
       node,
-      scan: await collectExportScan(resolved, context, new Set(seen)),
+      // A second star from the same module can't introduce a different
+      // binding. Keep its rewrite plan, but emit the names only once.
+      scan: directSources.has(resolved)
+        ? { names: [], ambiguousNames: new Set() }
+        : await collectExportScan(resolved, context, new Set(seen)),
     })
+    directSources.add(resolved)
   }
 
   const explicitNames = collectExplicitExportNames(ast)
