@@ -10,6 +10,8 @@ import { buildScopeTree } from './scope'
 // replacing require("xxx") into import("xxx") affects Vite's resolution.
 
 // Runtime helper to handle CJS/ESM interop when transforming require() to import()
+// Return the 'module.exports' export first, as Node's require(esm) and Rolldown do. Since Node 23, it is also on Node's namespace of CJS that this plugin doesn't transform.
+//    see https://nodejs.org/api/modules.html#loading-ecmascript-modules-using-require
 // Unwrap .default for modules
 // 1. if it was transformed by this plugin (marked with __cjs_module_runner_transform)
 // 2. if all named exports point to .default properties (common CJS pattern)
@@ -20,13 +22,16 @@ import { buildScopeTree } from './scope'
 // This ensures we don't incorrectly unwrap .default on genuine ESM modules.
 // A nullish .default with named exports is genuine ESM, not CJS.
 function __cjs_interop__(m: any) {
-  return m.__cjs_module_runner_transform ||
-    ('default' in m &&
-      Object.keys(m).every(
-        (k) => k === 'default' || (m.default != null && m[k] === m.default[k]),
-      ))
-    ? m.default
-    : m
+  return 'module.exports' in m
+    ? m['module.exports']
+    : m.__cjs_module_runner_transform ||
+        ('default' in m &&
+          Object.keys(m).every(
+            (k) =>
+              k === 'default' || (m.default != null && m[k] === m.default[k]),
+          ))
+      ? m.default
+      : m
 }
 
 const CJS_INTEROP_HELPER = __cjs_interop__.toString().replace(/\n\s*/g, '')
