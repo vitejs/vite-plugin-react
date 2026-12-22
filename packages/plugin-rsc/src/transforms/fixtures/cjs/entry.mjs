@@ -8,6 +8,7 @@ import depFn from './function.cjs'
 import cjsGlobals from './globals.cjs'
 import testNodeBuiltins from './node-builtins.cjs'
 import depPrimitive from './primitive.cjs'
+import requireCjsExternal from './require-cjs-external.cjs'
 import requireDir from './require-dir.cjs'
 import requireEsmAfterCycle from './require-esm-after-cycle.cjs'
 import { result as requireEsmCycle } from './require-esm-cycle.mjs'
@@ -32,4 +33,5 @@ export {
   requireEsmCycle,
   requireEsmAfterCycle,
   requireModuleExports,
+  requireCjsExternal,
 }
