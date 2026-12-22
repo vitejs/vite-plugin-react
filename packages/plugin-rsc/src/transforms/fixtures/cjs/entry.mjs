@@ -15,6 +15,7 @@ import { result as requireEsmCycle } from './require-esm-cycle.mjs'
 import requireEsmExternal from './require-esm-external.cjs'
 import requireEsm from './require-esm.cjs'
 import requireModuleExports from './require-module-exports.cjs'
+import requireNullDefault from './require-null-default.cjs'
 
 export {
   depDefault,
@@ -33,5 +34,6 @@ export {
   requireEsmCycle,
   requireEsmAfterCycle,
   requireModuleExports,
+  requireNullDefault,
   requireCjsExternal,
 }
