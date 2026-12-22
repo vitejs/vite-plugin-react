@@ -23,13 +23,14 @@ import { buildScopeTree } from './scope'
 //    return .default. This also unwraps ESM with only a default export. A
 //    nullish .default with named exports is genuine ESM, not CJS.
 // 4. A genuine ES module with a default export and no `__esModule` export:
-//    like Node's require(esm) and Rolldown, return a view of the namespace
-//    with `__esModule: true`, so Babel's `_interopRequireDefault` returns it
-//    as is and `.default` is the default export, instead of wrapping it in
+//    like Node's require(esm), return a view of the namespace with
+//    `__esModule: true`, so Babel's `_interopRequireDefault` returns it as is
+//    and `.default` is the default export, instead of wrapping it in
 //    `{ default: namespace }`. Each namespace gets one view, so all callers
 //    see the same object. A namespace that is still evaluating in a cycle is
 //    returned as is, because its exports are not all defined yet.
 //    https://nodejs.org/api/modules.html#loading-ecmascript-modules-using-require
+//    Rolldown's build adds `__esModule: true` to any ES module it converts:
 //    https://github.com/rolldown/rolldown/blob/7354b4bba167939c29b9c33dbe926d86f9875b78/crates/rolldown/src/runtime/runtime-base.js#L256-L259
 // Otherwise, return the namespace as is.
 //
