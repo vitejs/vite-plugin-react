@@ -66,11 +66,25 @@ describe(transformCjsToEsm, () => {
         "requireCjsExternal": [Function],
         "requireDir": "dir-main-module/index.mjs",
         "requireEsm": {
-          "hoisted": "default",
+          "hoisted": {
+            "__esModule": true,
+            "default": [Function],
+            "named": "updated",
+            "update": [Function],
+          },
           "liveNamed": "updated",
-          "markerFalse": false,
+          "markerFalse": {
+            "__esModule": false,
+            "default": "default",
+            "named": "named",
+          },
           "sameView": true,
-          "topLevel": "default",
+          "topLevel": {
+            "__esModule": true,
+            "default": [Function],
+            "named": "updated",
+            "update": [Function],
+          },
         },
         "requireEsmAfterCycle": {
           "marker": true,
@@ -81,7 +95,9 @@ describe(transformCjsToEsm, () => {
           "same": true,
         },
         "requireExternalEsm": {
-          "esm": "default",
+          "__esModule": true,
+          "default": [Function],
+          "named": "named",
         },
         "requireModuleExports": {
           "callable": [Function],
