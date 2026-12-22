@@ -63,10 +63,7 @@ describe(transformCjsToEsm, () => {
         },
         "depPrimitive": "[ok]",
         "dualLib": "index.mjs",
-        "requireCjsExternal": {
-          "babel": "module.exports",
-          "direct": "module.exports",
-        },
+        "requireCjsExternal": [Function],
         "requireDir": "dir-main-module/index.mjs",
         "requireEsm": {
           "liveNamed": "updated",
@@ -87,10 +84,13 @@ describe(transformCjsToEsm, () => {
           "external": "default",
         },
         "requireModuleExports": {
-          "callable": "module.exports",
+          "callable": [Function],
           "falsy": false,
-          "nullDefault": "TypeError",
-          "nullDefaultOnly": null,
+        },
+        "requireNullDefault": {
+          "__esModule": true,
+          "default": null,
+          "named": "named",
         },
         "testExternalFalsyPrimitive": {
           "ok": true,
