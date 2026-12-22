@@ -3,7 +3,7 @@
 ```txt
 [unmapped] --> (0:0) "let __filename = \"/test.js\"; let __dirname = \"/\";\n"
 [unmapped] --> (1:0) "let exports = {}; const module = { exports };\n"
-[unmapped] --> (2:0) "function __cjs_interop__(m) {return m.__cjs_module_runner_transform || \"default\" in m && Object.keys(m).every((k) => k === \"default\" || m[k] === m.default[k]) ? m.default : m;}\n"
+[unmapped] --> (2:0) "function __cjs_interop__(m) {if (m.__cjs_module_runner_transform) {return m.default;};if (\"default\" in m && Object.keys(m).every((k) => k === \"default\" || m[k] === m.default[k])) {return m.default;};return m;}\n"
 [unmapped] --> (3:0) "const __cjs_to_esm_hoist_0 = __cjs_interop__(await import('react'));\n"
 [unmapped] --> (4:0) "const __cjs_to_esm_hoist_1 = __cjs_interop__(await import('react-dom'));\n"
 (0:0) "'production' !== process.env.NODE_ENV &&\n" --> (5:0) "'production' !== process.env.NODE_ENV &&\n"
