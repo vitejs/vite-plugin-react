@@ -16,6 +16,7 @@
   <a href="https://nodejs.org/en/about/releases/"><img src="https://img.shields.io/node/v/vite.svg" alt="node compatibility"></a>
   <a href="https://github.com/vitejs/vite-plugin-react/actions/workflows/ci.yml"><img src="https://github.com/vitejs/vite-plugin-react/actions/workflows/ci.yml/badge.svg?branch=main" alt="build status"></a>
   <a href="https://chat.vite.dev"><img src="https://img.shields.io/badge/chat-discord-blue?style=flat&logo=discord" alt="discord chat"></a>
+  <a href="https://socket.dev/npm/package/@vitejs/plugin-react"><img src="https://badge.socket.dev/npm/package/@vitejs/plugin-react" alt="Socket Badge"/></a>
 </p>
 <br/>
 
