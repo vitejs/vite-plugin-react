@@ -54,4 +54,34 @@ test.describe('invalid directives', () => {
       expect(result.exitCode).not.toBe(0)
     })
   })
+
+  test('inline "use server" in a dependency of "use client"', async () => {
+    const root = 'examples/e2e/temp/use-server-in-client-dep'
+    await setupInlineFixture({
+      src: 'examples/starter-extra',
+      dest: root,
+      files: {
+        'src/client.tsx': /* tsx */ `
+          'use client'
+          import { label } from './shared'
+          export function ClientCounter() { return label }
+        `,
+        'src/shared.ts': /* ts */ `
+          export const label = 'Counter'
+          export async function increment() {
+            'use server'
+          }
+        `,
+      },
+    })
+    const result = await x('pnpm', ['build'], {
+      throwOnError: false,
+      nodeOptions: { cwd: root },
+    })
+    expect(result.stderr).toContain('shared.ts')
+    expect(result.stderr).toContain(
+      `Inline 'use server' is only allowed in the 'rsc' environment`,
+    )
+    expect(result.exitCode).not.toBe(0)
+  })
 })
