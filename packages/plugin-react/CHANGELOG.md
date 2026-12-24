@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### Respect Vite TypeScript enum options with the React Compiler
+
+The native React Compiler now forwards `oxc.typescript.optimizeConstEnums` and
+`oxc.typescript.optimizeEnums` to its TypeScript transform.
+
 ## 6.4.0 (2026-12-22)
 
 ### Add React compiler SSR transform support ([#1438](https://github.com/vitejs/vite-plugin-react/pull/1438))
