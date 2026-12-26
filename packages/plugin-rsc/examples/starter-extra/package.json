@@ -18,13 +18,13 @@
     "react-dom": "^19.3.1"
   },
   "devDependencies": {
-    "@cloudflare/vite-plugin": "^2.0.3",
+    "@cloudflare/vite-plugin": "^2.2.3",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "latest",
     "@vitejs/plugin-rsc": "latest",
-    "cf": "^1.1.0",
+    "cf": "^1.4.0",
     "rsc-html-stream": "^0.0.8",
-    "vite": "^8.4.2"
+    "vite": "^8.4.6"
   }
 }
