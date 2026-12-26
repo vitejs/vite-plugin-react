@@ -156,6 +156,19 @@ export function App({ name }) {
     ).toBeTruthy()
   })
 
+  test('keeps the code of queried declaration files', async () => {
+    const output = await transformWithBuildConfig(
+      {},
+      {},
+      'client',
+      `export default 'interface Marker {}'`,
+      undefined,
+      '/types.d.ts?raw',
+    )
+
+    expect(output.code).toContain('interface Marker {}')
+  })
+
   test('logs recoverable diagnostics when enabled', async () => {
     const diagnostics: unknown[] = []
 
@@ -187,6 +200,7 @@ async function transformWithBuildConfig(
   environmentName = 'client',
   code: string = `export function App({ name }) { return <div>{name}</div> }`,
   onWarn?: (message: unknown) => void,
+  id = '/entry.tsx',
 ) {
   const config = await resolveConfig(
     {
@@ -215,7 +229,7 @@ async function transformWithBuildConfig(
   if (typeof plugin.transform !== 'object') {
     throw new Error('Missing transform hook')
   }
-  return plugin.transform.handler.call(context as any, code, '/entry.tsx') as {
+  return plugin.transform.handler.call(context as any, code, id) as {
     code: string
     map: Record<string, unknown> | undefined
   }
