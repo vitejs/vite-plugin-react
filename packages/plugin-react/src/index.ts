@@ -200,6 +200,23 @@ function viteReact(opts: Options = {}): Plugin[] {
     },
   }
 
+  // A pruned `/@react-refresh` gets `?t=` on later imports, which loads a
+  // second runtime that the preamble never hooked into React.
+  const viteRefreshRuntimeUrl: Plugin = {
+    name: 'vite:react:refresh-runtime-url',
+    apply: 'serve',
+    enforce: 'post',
+    transform: {
+      filter: { code: runtimePublicPath },
+      handler() {
+        if (this.environment.mode !== 'dev') return
+        const mod =
+          this.environment.moduleGraph.getModuleById(runtimePublicPath)
+        if (mod) mod.lastHMRTimestamp = 0
+      },
+    },
+  }
+
   const viteConfigPost: Plugin = {
     name: 'vite:react:config-post',
     enforce: 'post',
@@ -303,6 +320,7 @@ function viteReact(opts: Options = {}): Plugin[] {
   const plugins = [
     viteBabel,
     viteRefreshWrapper,
+    viteRefreshRuntimeUrl,
     viteConfigPost,
     viteReactRefreshBundledDevMode,
     viteReactRefresh,
