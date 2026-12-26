@@ -414,7 +414,9 @@ function createReactCompilerPlugin(
         const { transform } =
           compiler ?? (await loadCompiler((message) => this.error(message)))
 
-        const result = await transform(id.split('?')[0]!, code, {
+        const result = await transform(filepath, code, {
+          // Oxc removes everything from a declaration file, including the JS that Vite returns for `.d.ts?raw`.
+          lang: filepath.endsWith('.d.ts') ? 'ts' : undefined,
           jsx: {
             runtime: reactOptions.jsxRuntime,
             development: jsxDevelopment,

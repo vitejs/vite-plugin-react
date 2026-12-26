@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Fix `.d.ts?raw` imports when the compiler is enabled
+
+Importing a `.d.ts` file with `?raw` returned an empty module when `compiler` was enabled.
+
 ## 6.4.0 (2026-12-22)
 
 ### Add React compiler SSR transform support ([#1438](https://github.com/vitejs/vite-plugin-react/pull/1438))
