@@ -73,6 +73,40 @@ export default baseConfig
     }
   })
 
+  test('builds when the staging directory is on another device', async () => {
+    // rename fails with EXDEV when node_modules and the output directory are
+    // on different drives or mounts.
+    const renameSync = fs.renameSync
+    let crossDeviceRenames = 0
+    fs.renameSync = (oldPath, newPath) => {
+      if (`${oldPath}${newPath}`.includes('.vite-rsc-temp')) {
+        crossDeviceRenames++
+        const error = new Error('EXDEV: cross-device link not permitted')
+        throw Object.assign(error, { code: 'EXDEV' })
+      }
+      renameSync(oldPath, newPath)
+    }
+    try {
+      const builder = await createBuilder({
+        root: path.resolve(root),
+        environments: {
+          client: { build: { outDir: 'dist-exdev/client' } },
+          ssr: { build: { outDir: 'dist-exdev/server' } },
+          rsc: { build: { outDir: 'dist-exdev/server/rsc' } },
+        },
+      })
+      await builder.buildApp()
+    } finally {
+      fs.renameSync = renameSync
+    }
+
+    // The RSC output moved to staging and back.
+    expect(crossDeviceRenames).toBe(2)
+    expect(
+      fs.existsSync(path.join(root, 'dist-exdev/server/rsc/index.js')),
+    ).toBe(true)
+  })
+
   test.describe('build-nested-outDir', () => {
     const f = useFixture({ root, mode: 'build' })
     defineStarterTest(f)

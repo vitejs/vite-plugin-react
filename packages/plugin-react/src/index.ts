@@ -22,6 +22,12 @@ const refreshRuntimePath = join(_dirname, 'refresh-runtime.js')
 
 interface ReactCompilerPluginOptions extends ReactCompilerOptions {
   /**
+   * Enable the React Compiler SSR transform in server environments.
+   * @default false
+   * @experimental
+   */
+  experimentalSsrTransform?: boolean
+  /**
    * Log recoverable React Compiler diagnostics through Vite.
    * Fatal diagnostics are always logged and fail the transform.
    * @default false
@@ -255,6 +261,14 @@ function viteReact(opts: Options = {}): Plugin[] {
         include: dependencies,
       },
     }),
+    buildStart() {
+      // `/@react-refresh` is not a file and has no `\0` prefix, so
+      // `server.fs.strict: 'extended'` denies it unless it is registered.
+      // Registering in `resolveId` is too late: the request does not reach it.
+      if (this.environment?.mode === 'dev') {
+        this.environment.addSafeModule?.(runtimePublicPath)
+      }
+    },
     resolveId: {
       filter: { id: exactRegex(runtimePublicPath) },
       handler(id) {
@@ -314,7 +328,11 @@ function viteReact(opts: Options = {}): Plugin[] {
 }
 
 function createReactCompilerPlugin(
-  { logDiagnostics, ...reactCompilerOptions }: ReactCompilerPluginOptions,
+  {
+    experimentalSsrTransform = false,
+    logDiagnostics,
+    ...reactCompilerOptions
+  }: ReactCompilerPluginOptions,
   include: NonNullable<Options['include']>,
   exclude: NonNullable<Options['exclude']>,
   reactOptions: Pick<
@@ -388,7 +406,7 @@ function createReactCompilerPlugin(
               code.includes(jsxImportDevRuntime))
 
         const shouldCompile =
-          isClient &&
+          (isClient || experimentalSsrTransform) &&
           (reactCompilerOptions.compilationMode === 'annotation'
             ? /['"]use memo['"]/.test(code)
             : defaultCodeFilter.test(code))
@@ -405,9 +423,12 @@ function createReactCompilerPlugin(
           },
           reactCompiler: !shouldCompile
             ? false
-            : logDiagnostics
-              ? { ...reactCompilerOptions, reportDiagnostics: true }
-              : reactCompilerOptions,
+            : {
+                ...reactCompilerOptions,
+                reportDiagnostics:
+                  logDiagnostics || reactCompilerOptions.reportDiagnostics,
+                outputMode: isClient ? 'client' : 'ssr',
+              },
           sourcemap: this.environment
             ? this.environment.config.command !== 'build' ||
               !!this.environment.config.build.sourcemap

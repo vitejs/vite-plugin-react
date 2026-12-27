@@ -1,14 +1,17 @@
 import type MagicString from 'magic-string'
 import type { ESTree } from 'vite'
-import { transformHoistInlineDirective } from './hoist'
+import {
+  transformHoistInlineDirective,
+  type TransformHoistInlineDirectiveOptions,
+} from './hoist'
 import { transformModuleExportEffect } from './module-export-effect'
 import { hasDirective } from './utils'
 
-export type TransformServerActionServerOptions = {
+export type TransformServerActionServerOptions = Pick<
+  TransformHoistInlineDirectiveOptions,
+  'rejectNonAsyncFunction' | 'encode' | 'decode' | 'hoistRuntime'
+> & {
   runtime: (value: string, name: string) => string
-  rejectNonAsyncFunction?: boolean
-  encode?: (value: string, name: string) => string
-  decode?: (value: string, name: string) => string
 }
 
 export type TransformServerActionServerResult =

@@ -104,6 +104,13 @@ const react = (_options?: Options): Plugin[] => {
       name: 'vite:react-swc:resolve-runtime',
       apply: 'serve',
       enforce: 'pre', // Run before Vite default resolve to avoid syscalls
+      buildStart() {
+        // `/@react-refresh` is not a file and has no `\0` prefix, so
+        // `server.fs.strict: 'extended'` denies it unless it is registered.
+        if (this.environment?.mode === 'dev') {
+          this.environment.addSafeModule?.(runtimePublicPath)
+        }
+      },
       resolveId: {
         filter: { id: exactRegex(runtimePublicPath) },
         handler: (id) => (id === runtimePublicPath ? id : undefined),

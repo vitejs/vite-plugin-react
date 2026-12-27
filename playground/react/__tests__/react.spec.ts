@@ -196,6 +196,10 @@ export const Accordion = { Root, Item, Noop }`,
         ),
       [
         '[vite] invalidate /components/Accordion.jsx: Could not Fast Refresh (compound component "Accordion.Noop" added)',
+        // wait for the invalidation to finish. Otherwise the App.jsx update can
+        // load Accordion.jsx with the next edit already applied, and that edit
+        // then reaches the browser as a no-op without the expected log.
+        '[vite] hot updated: /App.jsx',
       ],
     )
 
@@ -209,6 +213,7 @@ export const Accordion = { Root, Item, Noop }`,
         ),
       [
         '[vite] invalidate /components/Accordion.jsx: Could not Fast Refresh (compound component "Accordion.Noop" removed)',
+        '[vite] hot updated: /App.jsx',
       ],
     )
   })

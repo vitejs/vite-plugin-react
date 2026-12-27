@@ -106,6 +106,12 @@ The `compiler` option also accepts [React Compiler options](https://react.dev/re
 react({ compiler: { compilationMode: 'annotation' } })
 ```
 
+Set `experimentalSsrTransform` to `true` to enable the React Compiler SSR transform in server environments. It defaults to `false`.
+
+```js
+react({ compiler: { experimentalSsrTransform: true } })
+```
+
 Set `logDiagnostics` to `true` to log recoverable React Compiler diagnostics through Vite. This option defaults to `false`. Fatal diagnostics are always logged and fail the transform.
 
 ```js

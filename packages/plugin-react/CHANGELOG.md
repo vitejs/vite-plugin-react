@@ -2,6 +2,22 @@
 
 ## Unreleased
 
+## 6.4.0 (2026-12-22)
+
+### Add React compiler SSR transform support ([#1438](https://github.com/vitejs/vite-plugin-react/pull/1438))
+
+`compiler.experimentalSsrTransform` option is added to enable experimental React compiler SSR transform. 
+
+### Expand `oxc-transform-react` peer dependency range ([#1639](https://github.com/vitejs/vite-plugin-react/pull/1639))
+
+The peer dependency version range for `oxc-transform-react` was expanded from `>=0.152.0 <0.157.0` to `>=0.152.0 <0.165.0`.
+
+## 6.3.1 (2026-12-02)
+
+### Register `/@react-refresh` as a safe module for `server.fs.strict: 'extended'` ([#1593](https://github.com/vitejs/vite-plugin-react/pull/1593))
+
+With Vite 8.4's `server.fs.strict: 'extended'`, the refresh runtime was denied and HMR stopped working.
+
 ## 6.3.0 (2026-11-09)
 
 ### Make `reactCompilerPreset` work with `@rolldown/plugin-babel`'s `parallel` option ([#1549](https://github.com/vitejs/vite-plugin-react/pull/1549))

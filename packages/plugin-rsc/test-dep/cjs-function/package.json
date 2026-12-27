@@ -1,0 +1,5 @@
+{
+  "name": "@vitejs/test-dep-cjs-function",
+  "private": true,
+  "main": "./index.cjs"
+}
