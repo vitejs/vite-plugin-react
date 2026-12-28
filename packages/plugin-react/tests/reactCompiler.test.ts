@@ -51,6 +51,26 @@ describe('compiler option', () => {
     expect(react18.code).toContain('react-compiler-runtime')
   })
 
+  test('compiles dynamically gated components in annotation mode', async () => {
+    const output = await bundle(
+      {
+        compiler: {
+          compilationMode: 'annotation',
+          dynamicGating: { source: 'react/flags' },
+        },
+      },
+      `
+        export function App({ name }) {
+          'use memo if(isEnabled)'
+          return <div>{name}</div>
+        }
+      `,
+    )
+
+    expect(output.code).toContain('isEnabled()')
+    expect(output.code).toContain('react/compiler-runtime')
+  })
+
   test('uses the React plugin filters', async () => {
     const excluded = await bundle(
       { compiler: true, exclude: /entry\.tsx$/ },

@@ -15,7 +15,11 @@ import {
 import { createFilter, type Plugin, type ServerOptions } from 'vite'
 import { reactRefreshWrapperPlugin } from 'vite/internal'
 import type { ReactCompilerOptions } from '#optionalTypes'
-import { defaultCodeFilter, reactCompilerPreset } from './reactCompilerPreset'
+import {
+  annotationCodeFilter,
+  defaultCodeFilter,
+  reactCompilerPreset,
+} from './reactCompilerPreset'
 
 const _dirname = dirname(fileURLToPath(import.meta.url))
 const refreshRuntimePath = join(_dirname, 'refresh-runtime.js')
@@ -408,7 +412,7 @@ function createReactCompilerPlugin(
         const shouldCompile =
           (isClient || experimentalSsrTransform) &&
           (reactCompilerOptions.compilationMode === 'annotation'
-            ? /['"]use memo['"]/.test(code)
+            ? annotationCodeFilter.test(code)
             : defaultCodeFilter.test(code))
         // The config hook is not called when the plugin is used with Rolldown directly.
         const { transform } =

@@ -2,6 +2,17 @@ import { describe, expect, test } from 'vitest'
 import { defaultCodeFilter, reactCompilerPreset } from './reactCompilerPreset'
 
 describe('reactCompilerPreset', () => {
+  test('includes dynamic gating directives in annotation mode', () => {
+    const { rolldown } = reactCompilerPreset({
+      compilationMode: 'annotation',
+      dynamicGating: { source: 'flags' },
+    })
+    const filter = rolldown?.filter?.code
+    expect.assert(filter instanceof RegExp)
+    expect('"use memo if(isEnabled)"').toMatch(filter)
+    expect('"use no memo"').not.toMatch(filter)
+  })
+
   test('preset can be sent to a worker thread', () => {
     const { preset } = reactCompilerPreset({ compilationMode: 'annotation' })
     expect(() => structuredClone(preset)).not.toThrow()
