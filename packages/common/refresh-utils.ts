@@ -15,6 +15,7 @@ window.$RefreshReg$ = () => {};
 window.$RefreshSig$ = () => (type) => type;`
 
 export const getPreambleCode = (base: string): string =>
+  // using calback because base can include replacement characters
   preambleCode.replace('__BASE__', () => base)
 
 export function addRefreshWrapper(
