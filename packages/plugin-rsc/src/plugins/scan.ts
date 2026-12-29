@@ -41,7 +41,10 @@ export async function transformScanBuildStrip(code: string): Promise<string> {
       (e) =>
         e.specifier &&
         !(e.type === 'dynamic' && e.glob) &&
-        `import ${JSON.stringify(e.specifier)};\n`,
+        // Keep dynamic imports valid in CommonJS modules during the scan.
+        (e.type === 'dynamic'
+          ? `import(${JSON.stringify(e.specifier)});\n`
+          : `import ${JSON.stringify(e.specifier)};\n`),
     )
     .filter(Boolean)
     .join('')
