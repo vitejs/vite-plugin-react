@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Fix preamble when using `$&` or `$$` in [base](https://vite.dev/guide/build#public-base-path) ([#1680]https://github.com/vitejs/vite-plugin-react/pull/1680)
+
+The bug was due to how `.replace` [works](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/String/replace#specifying_a_string_as_the_replacement).
+
 ## 6.4.0 (2026-12-22)
 
 ### Add React compiler SSR transform support ([#1438](https://github.com/vitejs/vite-plugin-react/pull/1438))
