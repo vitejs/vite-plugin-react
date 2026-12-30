@@ -11,6 +11,7 @@ describe(transformScanBuildStrip, () => {
     const input = `\
 import { a } from "a";
 import "b";
+import("./lazy.js")
 import(String("c"))
 import.meta.glob("d", {
   query: "?e",
@@ -21,6 +22,7 @@ export default "foo";
     expect(await transformScanBuildStrip(input)).toMatchInlineSnapshot(`
       "import "a";
       import "b";
+      import("./lazy.js");
       console.log(import.meta.glob("d", {
         query: "?e",
       }));
@@ -38,9 +40,9 @@ import(\`\${file}?v=\${version}\`)
 import(\`./locales/\${locale}.js\`)
 `
     expect(await transformScanBuildStrip(input)).toMatchInlineSnapshot(`
-      "import "./a.js";
-      import "./b.js";
-      import "./c*d.js";
+      "import("./a.js");
+      import("./b.js");
+      import("./c*d.js");
       "
     `)
   })
