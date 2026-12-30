@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+### Add `include` and `exclude` options [#1571](https://github.com/vitejs/vite-plugin-react/pull/1571)
+
+Add `include` and `exclude` options, with the same semantics as in `@vitejs/plugin-react`, to choose which files are transformed. Fixes [#486](https://github.com/vitejs/vite-plugin-react/issues/486).
+
+```ts
+react({ exclude: [/\.solid\.tsx$/] })
+```
+
 ### Register `/@react-refresh` as a safe module for `server.fs.strict: 'extended'` ([#1593](https://github.com/vitejs/vite-plugin-react/pull/1593))
 
 With Vite 8.4's `server.fs.strict: 'extended'`, the refresh runtime was denied and HMR stopped working.
