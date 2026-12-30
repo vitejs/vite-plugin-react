@@ -29,6 +29,7 @@ import { TestCspNonceNav } from './csp-nonce-nav/server'
 import { TestCssQueries } from './css-queries/server'
 import { TestCjsBuiltinInterop } from './deps/cjs-builtin-interop/server'
 import { TestClientInServer } from './deps/client-in-server/server'
+import { TestEsmRequire } from './deps/esm-require/server'
 import { TestServerInClient } from './deps/server-in-client/client'
 import { TestServerInServer } from './deps/server-in-server/server'
 import { TestTransitiveCjsClient } from './deps/transitive-cjs/client'
@@ -140,6 +141,7 @@ export function Root(props: { url: URL }) {
         <TestSharedClientCss />
         <TestUseId />
         <TestCjsBuiltinInterop />
+        <TestEsmRequire />
         <TestCspNonceNav url={props.url} />
       </body>
     </html>

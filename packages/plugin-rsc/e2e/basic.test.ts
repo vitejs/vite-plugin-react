@@ -8,6 +8,7 @@ import {
   test,
 } from '@playwright/test'
 import { x } from 'tinyexec'
+import * as vite from 'vite'
 import { normalizePath, type Rollup } from 'vite'
 import { type Fixture, useCreateEditor, useFixture } from './fixture'
 import {
@@ -1881,6 +1882,18 @@ function defineTest(f: Fixture) {
     await waitForHydration(page)
     await expect(page.getByTestId('cjs-builtin-interop')).toHaveText(
       'cjs-builtin-interop: ok',
+    )
+  })
+
+  test('esm require', async ({ page }) => {
+    test.skip(
+      f.mode === 'build' && !('rolldownVersion' in vite),
+      "Rollup (Vite 7) doesn't rewrite require() in ESM",
+    )
+    await page.goto(f.url())
+    await waitForHydration(page)
+    await expect(page.getByTestId('esm-require')).toHaveText(
+      'esm-require: ok,ok,ok',
     )
   })
 

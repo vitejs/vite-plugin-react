@@ -31,25 +31,29 @@ export function cjsModuleRunnerPlugin(): Plugin[] {
             id = parseIdQuery(id).filename
             if (!/\.[cm]?js$/.test(id)) return
 
-            // skip genuine esm
-            if (id.endsWith('.mjs')) return
-            if (id.endsWith('.js')) {
+            // genuine esm
+            let isEsm = id.endsWith('.mjs')
+            if (!isEsm && id.endsWith('.js')) {
               const pkgJsonPath = await findClosestPkgJsonPath(path.dirname(id))
               if (pkgJsonPath) {
                 const pkgJson = JSON.parse(
                   fs.readFileSync(pkgJsonPath, 'utf-8'),
                 ) as { type?: string }
-                if (pkgJson.type === 'module') return
+                isEsm = pkgJson.type === 'module'
               }
             }
+            // faux esm (e.g. from "module" field)
+            if (!isEsm) {
+              const [, , , hasModuleSyntax] = esModuleLexer.parse(code)
+              isEsm = hasModuleSyntax
+            }
 
-            // skip faux esm (e.g. from "module" field)
-            const [, , , hasModuleSyntax] = esModuleLexer.parse(code)
-            if (hasModuleSyntax) return
+            // esm can still call `require()` and rely on bundlers to rewrite it
+            if (isEsm && !/\brequire\s*\(/.test(code)) return
 
             // warning once per package
             const packageKey = extractPackageKey(id)
-            if (!warnedPackages.has(packageKey)) {
+            if (!isEsm && !warnedPackages.has(packageKey)) {
               debug(
                 `non-optimized CJS dependency in '${this.environment.name}' environment: ${id}`,
               )
@@ -57,8 +61,9 @@ export function cjsModuleRunnerPlugin(): Plugin[] {
             }
 
             const ast = await parseAstAsync(code)
-            const result = transformCjsToEsm(code, ast, { id })
+            const result = transformCjsToEsm(code, ast, { id, esm: isEsm })
             const output = result.output
+            if (!output.hasChanged()) return
             return {
               code: output.toString(),
               map: output.generateMap({ hires: 'boundary' }),
