@@ -2196,9 +2196,14 @@ function vitePluginUseServer(
             }
           } else {
             if (!hasDirective(ast.body, 'use server')) {
-              // TODO: Inline server functions entering a non-RSC graph are
-              // unsupported and should throw an explicit validation error.
-              // https://github.com/vitejs/vite-plugin-react/issues/883#issuecomment-5029243311
+              const [directive] = findDirectives(ast, 'use server')
+              if (directive) {
+                this.error(
+                  `Inline 'use server' is only allowed in the '${serverEnvironmentName}' environment. ` +
+                    `Move the server function to a separate file with 'use server' at the top.`,
+                  directive.start,
+                )
+              }
               manager.serverReferences.deleteClaim(pluginName, id)
               return
             }
