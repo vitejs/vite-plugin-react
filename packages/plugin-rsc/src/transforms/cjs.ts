@@ -73,6 +73,10 @@ function __cjs_interop__(m: any) {
 
 const CJS_INTEROP_HELPER = __cjs_interop__.toString().replace(/\n\s*/g, '')
 
+// Non-enumerable `__cjs_default` export, read by a default import in a Babel-mode
+// ES module (see `plugins/cjs.ts`): `.default` of a module marked with `__esModule`.
+export const CJS_DEFAULT_EXPORT = `Object.defineProperty(__vite_ssr_exports__, "__cjs_default", { get: () => { const m = __vite_ssr_exports__.default; return m != null && m.__esModule && Object.prototype.hasOwnProperty.call(m, "default") ? m.default : m } });`
+
 export function transformCjsToEsm(
   code: string,
   viteAst: ESTree.Program,
@@ -164,6 +168,7 @@ export function transformCjsToEsm(
 ;__vite_ssr_exportAll__(module.exports);
 export default module.exports;
 export const __cjs_module_runner_transform = true;
+${CJS_DEFAULT_EXPORT}
 `)
 
   return { output }
