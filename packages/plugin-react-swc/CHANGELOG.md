@@ -14,6 +14,10 @@ Add `compiler` option to enable the React Compiler. Fixes [#428](https://github.
 react({ compiler: true })
 ```
 
+### Fix preamble when using `$&` or `$$` in [base](https://vite.dev/guide/build#public-base-path) ([#1680]https://github.com/vitejs/vite-plugin-react/pull/1680)
+
+The bug was due to how `.replace` [works](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/String/replace#specifying_a_string_as_the_replacement).
+
 ## 4.3.3 (2026-07-30)
 
 ### Add a patch for bundled-dev mode compat [#1352](https://github.com/vitejs/vite-plugin-react/pull/1352)
