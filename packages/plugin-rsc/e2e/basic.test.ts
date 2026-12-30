@@ -901,15 +901,16 @@ function defineTest(f: Fixture) {
   })
 
   test('resource nonce', async () => {
-    // Browsers hide `nonce` from `getAttribute`, so inspect the raw HTML.
-    // Fetch twice so the second request covers client reference modules that
-    // `load` already cached, with a nonce different from the first.
+    // Warm the shared module cache before rendering with concurrent nonces.
+    await (await fetch(f.url())).text()
+    const responses = await Promise.all([fetch(f.url()), fetch(f.url())])
     const nonces: string[] = []
-    for (let i = 0; i < 2; i++) {
-      const html = await (await fetch(f.url())).text()
-      const nonce = html.match(
-        /<meta\b[^>]*property="csp-nonce"[^>]*nonce="([^"]+)"/,
-      )?.[1]
+    for (const response of responses) {
+      expect(response.ok).toBe(true)
+      const html = await response.text()
+      const nonce = response.headers
+        .get('content-security-policy')
+        ?.match(/'nonce-([^']+)'/)?.[1]
       expect(nonce).toBeTruthy()
       nonces.push(nonce!)
       // server components' css rendered by `Resources`

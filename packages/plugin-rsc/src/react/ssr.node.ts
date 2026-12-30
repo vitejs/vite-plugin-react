@@ -16,7 +16,7 @@ export function createFromReadableStream<T>(
   options: CreateFromReadableStreamEdgeOptions = {},
 ): Promise<T> {
   return ReactClientNode.createFromReadableStream(stream, {
-    serverConsumerManifest: createServerConsumerManifest(),
+    serverConsumerManifest: createServerConsumerManifest(options.nonce),
     ...options,
   })
 }
@@ -27,7 +27,7 @@ export function createFromNodeStream<T>(
 ): Promise<T> {
   return ReactClientNode.createFromNodeStream(
     stream,
-    createServerConsumerManifest(),
+    createServerConsumerManifest(options.nonce),
     options,
   )
 }
