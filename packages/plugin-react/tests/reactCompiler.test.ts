@@ -119,6 +119,48 @@ export function App({ name }) {
     expect(ssrOutput.code).not.toContain('useState')
   })
 
+  test('supports applyToEnvironment to run client compilation in server environments', async () => {
+    const config = {
+      environments: {
+        ssr: { consumer: 'server' as const },
+      },
+    }
+    const code = `import { useState } from 'react'
+
+export function Counter({ label }) {
+  const [count, setCount] = useState(0)
+  return <button onClick={() => setCount(count + 1)}>{label} {count}</button>
+}`
+    const ssrCompiled = await transformWithBuildConfig(
+      { applyToEnvironment: () => true },
+      config,
+      'ssr',
+      code,
+    )
+    const clientDisabled = await transformWithBuildConfig(
+      { applyToEnvironment: () => false },
+      config,
+      'client',
+      code,
+    )
+
+    const clientDisabledWithSsrFlag = await transformWithBuildConfig(
+      { applyToEnvironment: () => false, experimentalSsrTransform: true },
+      config,
+      'client',
+      code,
+    )
+
+    expect(ssrCompiled.code).toContain('react/compiler-runtime')
+    expect(ssrCompiled.code).toContain('useState(0)')
+    expect(ssrCompiled.code).not.toContain('$RefreshReg$')
+    expect(clientDisabled.code).not.toContain('react/compiler-runtime')
+    expect(clientDisabledWithSsrFlag.code).not.toContain(
+      'react/compiler-runtime',
+    )
+    expect(clientDisabledWithSsrFlag.code).toContain('useState(0)')
+  })
+
   test('uses the Vite build sourcemap setting', async () => {
     const withoutSourcemap = await transformWithBuildConfig(
       {},
@@ -182,7 +224,7 @@ export function App({ name }) {
 })
 
 async function transformWithBuildConfig(
-  compiler: ReactCompilerOptions,
+  compiler: Exclude<Options['compiler'], boolean | undefined>,
   inlineConfig: InlineConfig,
   environmentName = 'client',
   code: string = `export function App({ name }) { return <div>{name}</div> }`,

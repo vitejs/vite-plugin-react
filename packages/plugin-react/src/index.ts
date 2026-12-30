@@ -12,7 +12,12 @@ import {
   silenceUseClientWarning,
   virtualPreamblePlugin,
 } from '@vitejs/react-common'
-import { createFilter, type Plugin, type ServerOptions } from 'vite'
+import {
+  createFilter,
+  type Environment,
+  type Plugin,
+  type ServerOptions,
+} from 'vite'
 import { reactRefreshWrapperPlugin } from 'vite/internal'
 import type { ReactCompilerOptions } from '#optionalTypes'
 import { defaultCodeFilter, reactCompilerPreset } from './reactCompilerPreset'
@@ -21,6 +26,12 @@ const _dirname = dirname(fileURLToPath(import.meta.url))
 const refreshRuntimePath = join(_dirname, 'refresh-runtime.js')
 
 interface ReactCompilerPluginOptions extends ReactCompilerOptions {
+  /**
+   * Customize which Vite environments the native React Compiler runs in.
+   * Only affects React Compiler compilation; Fast Refresh remains client-only.
+   * @default (environment) => environment.config.consumer !== 'server'
+   */
+  applyToEnvironment?: (environment: Environment) => boolean
   /**
    * Enable the React Compiler SSR transform in server environments.
    * @default false
@@ -329,6 +340,7 @@ function viteReact(opts: Options = {}): Plugin[] {
 
 function createReactCompilerPlugin(
   {
+    applyToEnvironment,
     experimentalSsrTransform = false,
     logDiagnostics,
     ...reactCompilerOptions
@@ -396,6 +408,11 @@ function createReactCompilerPlugin(
         const [filepath] = id.split('?')
         const isJSX = filepath.endsWith('x')
         const isClient = this.environment?.config.consumer !== 'server'
+        const isCompilerEnabledForEnv = applyToEnvironment
+          ? this.environment
+            ? applyToEnvironment(this.environment)
+            : true
+          : isClient
         const refreshEnabled =
           isClient &&
           isFastRefreshEnabled() &&
@@ -406,7 +423,9 @@ function createReactCompilerPlugin(
               code.includes(jsxImportDevRuntime))
 
         const shouldCompile =
-          (isClient || experimentalSsrTransform) &&
+          (applyToEnvironment
+            ? isCompilerEnabledForEnv
+            : isClient || experimentalSsrTransform) &&
           (reactCompilerOptions.compilationMode === 'annotation'
             ? /['"]use memo['"]/.test(code)
             : defaultCodeFilter.test(code))
@@ -427,7 +446,7 @@ function createReactCompilerPlugin(
                 ...reactCompilerOptions,
                 reportDiagnostics:
                   logDiagnostics || reactCompilerOptions.reportDiagnostics,
-                outputMode: isClient ? 'client' : 'ssr',
+                outputMode: isCompilerEnabledForEnv ? 'client' : 'ssr',
               },
           sourcemap: this.environment
             ? this.environment.config.command !== 'build' ||
