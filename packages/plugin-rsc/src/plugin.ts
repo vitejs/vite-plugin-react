@@ -428,7 +428,11 @@ export function vitePluginRscMinimal(
             }
             if (parsed.type === 'server') {
               let meta = manager.serverReferences.findByReferenceKey(parsed.id)
-              if (!meta) {
+              const existingMod = meta
+                ? (this.environment.moduleGraph.getModuleById(meta.importId) ??
+                  this.environment.moduleGraph.urlToModuleMap.get(parsed.id))
+                : undefined
+              if (!meta || !existingMod?.transformResult) {
                 // Server references decoded by `createFromReadableStream` with
                 // `preserveServerReferences` can reach action loading without their
                 // modules entering the graph during replay. Transform the target on
@@ -453,7 +457,17 @@ export function vitePluginRscMinimal(
                 meta = manager.serverReferences.findByReferenceKey(parsed.id)
               }
               if (meta) {
-                return `export {}`
+                const exports = [...meta.exportNames]
+                  .sort()
+                  .map(
+                    (name) =>
+                      `[${JSON.stringify(name)}]: __vite_rsc_mod__[${JSON.stringify(name)}]`,
+                  )
+                  .join(', ')
+                return (
+                  `import * as __vite_rsc_mod__ from ${JSON.stringify(meta.importId)};\n` +
+                  `export default Object.assign(Object.create(null), {${exports}});\n`
+                )
               }
             }
             this.error(
