@@ -13,7 +13,7 @@ export function setRequireModule(options: {
   const requireModule = memoize((id: string) => {
     return options.load(removeReferenceCacheTag(id))
   })
-  ;(globalThis as any).__vite_rsc_client_require__ = requireModule
+  ;(globalThis as any).__vite_rsc_client_require__ ??= requireModule
 
   setInternalRequire()
 }
