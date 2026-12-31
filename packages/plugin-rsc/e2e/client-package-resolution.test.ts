@@ -64,10 +64,11 @@ test.describe(() => {
         }),
         'node_modules/@vitejs/test-server-dep/server.js': /* js */ `
           import { TestClient } from '@vitejs/test-client-dep/client'
+          import { Inner } from '@vitejs/test-client-dep/wrapped'
           import React from 'react'
 
           export function TestServer() {
-            return React.createElement(TestClient)
+            return React.createElement('div', null, React.createElement(TestClient), React.createElement(Inner))
           }
         `,
         'node_modules/@vitejs/test-client-dep/package.json': json({
@@ -84,11 +85,32 @@ test.describe(() => {
             type: 'module',
             exports: {
               './client': './client.js',
+              './wrapped': './wrapped.js',
             },
             peerDependencies: {
               react: '*',
             },
           }),
+        'node_modules/@vitejs/test-server-dep/node_modules/@vitejs/test-client-dep/wrapped.js': /* js */ `
+          export { Inner } from './inner.js'
+        `,
+        'node_modules/@vitejs/test-server-dep/node_modules/@vitejs/test-client-dep/label.cjs': /* js */ `
+          module.exports = 'inner'
+        `,
+        'node_modules/@vitejs/test-server-dep/node_modules/@vitejs/test-client-dep/prefix.js': /* js */ `
+          export default 'Hydrated'
+        `,
+        'node_modules/@vitejs/test-server-dep/node_modules/@vitejs/test-client-dep/inner.js': /* js */ `
+          'use client'
+          import React from 'react'
+          import label from './label.cjs'
+          const prefixes = import.meta.glob('./prefix.js', { eager: true, import: 'default' })
+          export function Inner() {
+            const [count, setCount] = React.useState(0)
+            return React.createElement('button', { onClick: () => setCount(count + 1) },
+              prefixes['./prefix.js'] + ' ' + label + ': ' + count)
+          }
+        `,
         'node_modules/@vitejs/test-server-dep/node_modules/@vitejs/test-client-dep/client.js': /* js */ `
           'use client'
 
@@ -119,6 +141,10 @@ test.describe(() => {
         await page.getByRole('button', { name: 'Nested client: 0' }).click()
         await expect(
           page.getByRole('button', { name: 'Nested client: 1' }),
+        ).toBeVisible()
+        await page.getByRole('button', { name: 'Hydrated inner: 0' }).click()
+        await expect(
+          page.getByRole('button', { name: 'Hydrated inner: 1' }),
         ).toBeVisible()
       })
     })
