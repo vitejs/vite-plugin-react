@@ -66,6 +66,7 @@ import {
   cleanUrl,
   directRequestRE,
   evalValue,
+  injectQuery,
   normalizeViteImportAnalysisUrl,
   prepareError,
   slash,
@@ -1794,6 +1795,7 @@ function vitePluginUseClient(
       resolveId: {
         order: 'pre',
         async handler(source, importer, options) {
+          if ('scan' in options && options.scan) return
           if (
             this.environment.name === serverEnvironmentName &&
             bareImportRE.test(source) &&
@@ -1814,18 +1816,42 @@ function vitePluginUseClient(
                 this.environment.config.root,
                 'index.html',
               )
-              let resolvedAtRoot
               try {
-                resolvedAtRoot = await this.resolve(
-                  source,
-                  rootImporter,
-                  options,
-                )
+                const env = this.environment
+                if (
+                  env.mode === 'dev' &&
+                  env.depsOptimizer &&
+                  !env.depsOptimizer.options.noDiscovery
+                ) {
+                  // A normal root probe can register a missing dependency and
+                  // trigger a reload (#1473). Scan only the root and compare
+                  // against the actual import, which may already be optimized.
+                  const { attributes, custom, isEntry } = options
+                  const scan = { attributes, custom, isEntry, scan: true }
+                  const root = await env.pluginContainer.resolveId(
+                    source,
+                    rootImporter,
+                    scan,
+                  )
+                  if (!root || !!root.external !== !!resolved.external) return
+
+                  const { metadata } = env.depsOptimizer
+                  if (env.depsOptimizer.isOptimizedDepFile(resolved.id)) {
+                    const file = cleanUrl(resolved.id)
+                    const dep = metadata.depInfoList.find(
+                      (d) => d.file === file,
+                    )
+                    if (dep?.src !== root.id) return
+                  } else if (root.id !== resolved.id) {
+                    const version = `v=${metadata.browserHash}`
+                    if (injectQuery(root.id, version) !== resolved.id) return
+                  }
+                } else {
+                  const root = await this.resolve(source, rootImporter, options)
+                  if (root?.id !== resolved.id) return
+                }
               } catch {
                 // A different version at the root may not export this subpath.
-                return
-              }
-              if (!resolvedAtRoot || resolvedAtRoot.id !== resolved.id) {
                 return
               }
               packageSources.set(resolved.id, source)
