@@ -30,7 +30,7 @@ export function scanBuildStripPlugin({
 }
 
 // https://github.com/vitejs/vite/blob/86d2e8be50be535494734f9f5f5236c61626b308/packages/vite/src/node/plugins/importMetaGlob.ts#L113
-const importGlobRE = /\bimport\.meta\.glob(?:<\w+>)?\s*\(/g
+const importGlobRE = /\bimport\.meta\.glob(?:<\w+>)?\s*\(/
 
 export async function transformScanBuildStrip(code: string): Promise<string> {
   const [imports] = esModuleLexer.parse(code)
