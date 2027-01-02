@@ -621,6 +621,47 @@ function defineTest(f: Fixture) {
       await page.getByRole('button', { name: 'client-counter: 0' }).click()
     })
 
+    test('shared client reference after dependency hmr and reload', async ({
+      page,
+    }) => {
+      await page.goto(f.url())
+      await waitForHydration(page)
+      const parts = page.getByTestId('test-hmr-client-dep3')
+      await parts.first().getByRole('button').click()
+      const editor = f.createEditor(
+        'src/routes/hmr-client-dep3/client-dep-comp.tsx',
+      )
+      await editor.edit((s) => s.replace('[ok]', '[edited]'))
+      await expect(parts.first()).toHaveText(
+        'test-hmr-client-dep3: 1[ok][edited]',
+      )
+      await page.locator("a[href='?test-hmr-client-dep-re-render']").click()
+      await expect(
+        page.locator("a[href='?test-hmr-client-dep-re-render']"),
+      ).toHaveText('re-render [ok]')
+      await expect(parts.first()).toHaveText(
+        'test-hmr-client-dep3: 1[ok][edited]',
+      )
+
+      await page.reload()
+      await waitForHydration(page)
+      await parts.last().getByRole('button').click()
+      await expect(parts.last()).toHaveText(
+        'test-hmr-client-dep3: 1[ok][edited]',
+      )
+      const urls = await page.evaluate(() =>
+        performance
+          .getEntriesByType('resource')
+          .map((entry) => new URL(entry.name))
+          .filter((url) =>
+            url.pathname.endsWith('/hmr-client-dep3/client-a.tsx'),
+          )
+          .map(String),
+      )
+      expect(new Set(urls).size).toBe(1)
+      await editor.reset()
+    })
+
     test('non-client-reference client hmr', async ({ page }) => {
       await page.goto(f.url())
       await waitForHydration(page)

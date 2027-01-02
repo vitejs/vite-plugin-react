@@ -30,7 +30,7 @@ export function parseIdQuery(id: string): {
 
 export type ReferenceValidationVirtual = {
   id: string
-  type: 'server' | 'client'
+  type: 'server' | 'client' | 'browser'
 }
 
 export function toReferenceValidationVirtual({
